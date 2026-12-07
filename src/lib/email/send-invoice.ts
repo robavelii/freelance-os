@@ -112,13 +112,11 @@ export async function sendInvoiceEmail(
       return { success: false, error: error.message };
     }
 
-    // Update status to SENT and record timestamp
-    await prisma.invoice.update({
-      where: { id: invoiceId },
-      data: {
-        status: "SENT",
-        sentAt: new Date(),
-      },
+    // A draft becomes SENT. A resent reminder for a viewed, overdue or paid
+    // invoice keeps its status (this used to turn PAID back into SENT).
+    await prisma.invoice.updateMany({
+      where: { id: invoiceId, userId, status: "DRAFT" },
+      data: { status: "SENT" },
     });
 
     return { success: true, messageId: data?.id };

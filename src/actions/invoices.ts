@@ -284,14 +284,32 @@ export async function sendInvoice(
     return { message: "Client does not have an email address", success: false };
   }
 
-  const now = Date.now();
-  if (invoice.sentAt && now - invoice.sentAt.getTime() < RESEND_COOLDOWN_MS) {
+  // Claim the send before calling the provider, in one conditional update:
+  // of two requests at the same moment only one gets count 1. Checking
+  // sentAt first and writing it after the send would let both through.
+  const now = new Date();
+  const previousSentAt = invoice.sentAt;
+  const claim = await prisma.invoice.updateMany({
+    where: {
+      id: invoiceId,
+      userId,
+      OR: [{ sentAt: null }, { sentAt: { lt: new Date(now.getTime() - RESEND_COOLDOWN_MS) } }],
+    },
+    data: { sentAt: now },
+  });
+  if (claim.count !== 1) {
     return { message: "This invoice was just sent. Wait a minute before sending it again.", success: false };
   }
+  const release = () =>
+    prisma.invoice.updateMany({ where: { id: invoiceId, userId, sentAt: now }, data: { sentAt: previousSentAt } });
+
+  // Counted after claiming, so concurrent claims all see each other: the
+  // limit can refuse one too many under a race, never allow one too many.
   const sentLastHour = await prisma.invoice.count({
-    where: { userId, sentAt: { gt: new Date(now - 60 * 60 * 1000) } },
+    where: { userId, sentAt: { gt: new Date(now.getTime() - 60 * 60 * 1000) } },
   });
-  if (sentLastHour >= SENDS_PER_HOUR) {
+  if (sentLastHour > SENDS_PER_HOUR) {
+    await release();
     return { message: `You can send up to ${SENDS_PER_HOUR} invoices an hour. Try again later.`, success: false };
   }
 
@@ -309,5 +327,7 @@ export async function sendInvoice(
     return { message: "Invoice sent successfully", success: true };
   }
 
+  // Not sent: give the slot back so the user can retry straight away.
+  await release();
   return { message: result.error || "Failed to send invoice", success: false };
 }
