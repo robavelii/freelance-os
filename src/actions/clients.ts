@@ -4,12 +4,13 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { id as idSchema, requiredText, text } from "@/lib/validation";
 
 const clientSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  email: z.string().email().optional().or(z.literal("")),
-  company: z.string().optional(),
-  address: z.string().optional(),
+  name: requiredText(200, "Name is required"),
+  email: z.preprocess((v) => (v === "" ? undefined : v), z.email("Invalid email").max(254).optional()),
+  company: text(200),
+  address: text(1000),
 });
 
 export async function getClients() {
@@ -72,6 +73,7 @@ export async function createClient(prevState: any, formData: FormData) {
 export async function getClientById(id: string) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
+  if (!idSchema.safeParse(id).success) return null;
 
   return await prisma.client.findUnique({
     where: { id, userId },

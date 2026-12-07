@@ -1,3 +1,6 @@
+import "server-only";
+
+import { unstable_cache } from "next/cache";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const apiKey = process.env.GEMINI_API_KEY;
@@ -36,6 +39,17 @@ export async function generateInsights(data: any) {
     console.error("Error generating AI insights:", error);
     return getMockInsights();
   }
+}
+
+/**
+ * Insights for one user, generated at most once every 6 hours. Each page view
+ * used to call Gemini, so reloading the page spent quota without limit.
+ */
+export function getInsightsForUser(userId: string, data: unknown) {
+  return unstable_cache(() => generateInsights(data), ["ai-insights", userId], {
+    revalidate: 6 * 60 * 60,
+    tags: [`ai-insights:${userId}`],
+  })();
 }
 
 function getMockInsights() {

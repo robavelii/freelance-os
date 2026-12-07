@@ -2,44 +2,39 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import Stripe from "stripe";
+import { getEnv } from "@/lib/env";
+import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { getAbsoluteUrl } from "@/lib/utils";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_mock", {
-  apiVersion: "2025-11-17.clover",
-});
-
+/**
+ * Starts a subscription checkout for one of the app's plans.
+ *
+ * A server action is a public endpoint, so the price is checked against the
+ * configured plans: a caller can't start a checkout for any other price.
+ */
 export async function createCheckoutSession(priceId: string) {
   const { userId, redirectToSignIn } = await auth();
-  
   if (!userId) {
-    // Redirect to Clerk's sign-in, then back to pricing page
     return redirectToSignIn({ returnBackUrl: "/pricing" });
   }
 
-  // In a real app, you might want to get the user's email from Clerk
-  // const userEmail = user?.emailAddresses[0]?.emailAddress;
+  const env = getEnv();
+  const plans = [env.STRIPE_PRICE_PRO, env.STRIPE_PRICE_AGENCY].filter(Boolean);
+  if (!isStripeConfigured() || typeof priceId !== "string" || !plans.includes(priceId)) {
+    throw new Error("This plan isn't available");
+  }
 
-  const session = await stripe.checkout.sessions.create({
+  const session = await getStripe().checkout.sessions.create({
     mode: "subscription",
-    payment_method_types: ["card"],
-    line_items: [
-      {
-        price: priceId,
-        quantity: 1,
-      },
-    ],
+    line_items: [{ price: priceId, quantity: 1 }],
+    client_reference_id: userId,
+    metadata: { userId },
     success_url: getAbsoluteUrl("/dashboard?success=true"),
     cancel_url: getAbsoluteUrl("/pricing?canceled=true"),
-    metadata: {
-      userId,
-    },
-    // customer_email: userEmail, // Optional: prefill email
   });
 
   if (!session.url) {
     throw new Error("Failed to create checkout session");
   }
-
   redirect(session.url);
 }

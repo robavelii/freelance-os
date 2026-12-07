@@ -4,13 +4,16 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { id as idSchema, rate, requiredText } from "@/lib/validation";
 import { ProjectStatus } from "@/lib/prisma/generated/enums";
 
+const projectStatus = z.enum(["ACTIVE", "COMPLETED", "ARCHIVED"]);
+
 const projectSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  clientId: z.string().min(1, "Client is required"),
-  hourlyRate: z.coerce.number().optional(),
-  status: z.enum(["ACTIVE", "COMPLETED", "ARCHIVED"]).optional(),
+  name: requiredText(200, "Name is required"),
+  clientId: idSchema,
+  hourlyRate: z.preprocess((v) => (v === "" ? undefined : v), rate.optional()),
+  status: projectStatus.optional(),
 });
 
 export async function getProjects() {
@@ -72,6 +75,7 @@ export async function createProject(prevState: any, formData: FormData) {
 export async function updateProject(projectId: string, formData: FormData) {
   const { userId } = await auth();
   if (!userId) return { message: "Unauthorized" };
+  if (!idSchema.safeParse(projectId).success) return { message: "Project not found" };
 
   const data = Object.fromEntries(formData.entries());
   const parsed = projectSchema.safeParse(data);
@@ -119,6 +123,7 @@ export async function updateProject(projectId: string, formData: FormData) {
 export async function deleteProject(projectId: string) {
   const { userId } = await auth();
   if (!userId) return { message: "Unauthorized" };
+  if (!idSchema.safeParse(projectId).success) return { message: "Project not found" };
 
   // Verify project belongs to user's client
   const project = await prisma.project.findFirst({
@@ -143,6 +148,9 @@ export async function deleteProject(projectId: string) {
 export async function updateProjectStatus(projectId: string, status: ProjectStatus) {
   const { userId } = await auth();
   if (!userId) return { message: "Unauthorized" };
+  if (!idSchema.safeParse(projectId).success || !projectStatus.safeParse(status).success) {
+    return { message: "Invalid data" };
+  }
 
   const project = await prisma.project.findFirst({
     where: { id: projectId, client: { userId } },

@@ -99,8 +99,14 @@ export default function SettingsPage() {
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        toast.error("Logo must be less than 2MB");
+      // PNG or JPEG: the formats the invoice PDF can draw. 500 KB keeps the
+      // saved settings under the 1 MB limit on a server action's request.
+      if (file.type !== "image/png" && file.type !== "image/jpeg") {
+        toast.error("Logo must be a PNG or JPEG image");
+        return;
+      }
+      if (file.size > 500 * 1024) {
+        toast.error("Logo must be 500 KB or less");
         return;
       }
       setLogoFile(file);
@@ -226,12 +232,12 @@ export default function SettingsPage() {
                 <div>
                   <Input
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg"
                     onChange={handleLogoChange}
                     className="max-w-[200px]"
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Max 2MB. PNG, JPG, or SVG.
+                    Max 500 KB. PNG or JPEG.
                   </p>
                 </div>
               </div>

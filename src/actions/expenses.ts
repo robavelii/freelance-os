@@ -4,12 +4,13 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { dateInput, httpsUrl, id as idSchema, money, requiredText } from "@/lib/validation";
 
 const expenseSchema = z.object({
-  description: z.string().min(1, "Description is required"),
-  amount: z.coerce.number().positive("Amount must be positive"),
-  date: z.string().min(1, "Date is required"),
-  receiptUrl: z.string().optional(),
+  description: requiredText(500, "Description is required"),
+  amount: money,
+  date: dateInput,
+  receiptUrl: z.preprocess((v) => (v === "" ? undefined : v), httpsUrl.optional()),
 });
 
 export async function getExpenses() {
@@ -39,7 +40,7 @@ export async function createExpense(prevState: any, formData: FormData) {
         userId,
         description: parsed.data.description,
         amount: parsed.data.amount,
-        date: new Date(parsed.data.date),
+        date: parsed.data.date,
         receiptUrl: parsed.data.receiptUrl,
       },
     });
@@ -53,6 +54,7 @@ export async function createExpense(prevState: any, formData: FormData) {
 export async function deleteExpense(id: string) {
   const { userId } = await auth();
   if (!userId) return { message: "Unauthorized" };
+  if (!idSchema.safeParse(id).success) return { message: "Expense not found" };
 
   // Verify expense belongs to user
   const expense = await prisma.expense.findUnique({

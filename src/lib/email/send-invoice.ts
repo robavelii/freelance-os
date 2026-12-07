@@ -3,9 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { generateInvoicePDF } from "@/lib/pdf/generate";
 import { InvoiceEmail } from "./templates/invoice-email";
 import { format } from "date-fns";
+import { features, getEnv } from "@/lib/env";
+import { getAbsoluteUrl } from "@/lib/utils";
 
-// Initialize Resend client
-const resend = new Resend(process.env.RESEND_API_KEY || 're_123456789');
+let resend: Resend | undefined;
 
 export interface SendInvoiceEmailParams {
   invoiceId: string;
@@ -28,6 +29,10 @@ export async function sendInvoiceEmail(
   params: SendInvoiceEmailParams
 ): Promise<SendInvoiceEmailResult> {
   const { invoiceId, userId, to, subject, message } = params;
+
+  if (!features().email) {
+    return { success: false, error: "Email sending isn't set up yet" };
+  }
 
   try {
     // Fetch invoice with all relations
@@ -57,8 +62,7 @@ export async function sendInvoiceEmail(
     const { buffer, filename } = await generateInvoicePDF(invoiceId, userId);
 
     // Build URLs for the email
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const viewUrl = `${baseUrl}/invoice/${invoice.publicToken}`;
+    const viewUrl = getAbsoluteUrl(`/invoice/${invoice.publicToken}`);
     
     // Payment URL will be added when Stripe is configured
     const paymentUrl = invoice.status !== "PAID" 
@@ -78,8 +82,9 @@ export async function sendInvoiceEmail(
     }));
 
     // Send email using Resend
+    resend ??= new Resend(getEnv().RESEND_API_KEY);
     const { data, error } = await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL || "invoices@resend.dev",
+      from: getEnv().RESEND_FROM_EMAIL ?? "invoices@resend.dev",
       to: [to],
       subject: emailSubject,
       react: InvoiceEmail({

@@ -4,21 +4,27 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { dateInput, id as idSchema, text } from "@/lib/validation";
 
-const timeEntrySchema = z.object({
-  projectId: z.string().min(1, "Project is required"),
-  description: z.string().optional(),
-  startTime: z.coerce.date(),
-  endTime: z.coerce.date(),
-});
+/** Longest single entry: a week. Anything longer is a timer left running. */
+const MAX_ENTRY_MS = 7 * 24 * 60 * 60 * 1000;
+/** Clock skew allowed between the browser and the server. */
+const FUTURE_SLACK_MS = 5 * 60 * 1000;
 
-const updateTimeEntrySchema = z.object({
-  id: z.string().min(1, "ID is required"),
-  projectId: z.string().min(1, "Project is required"),
-  description: z.string().optional(),
-  startTime: z.coerce.date(),
-  endTime: z.coerce.date(),
-});
+const entryFields = z
+  .object({
+    projectId: idSchema,
+    description: text(1000),
+    startTime: dateInput,
+    endTime: dateInput,
+  })
+  .refine((e) => e.endTime > e.startTime, { path: ["endTime"], message: "End must be after start" })
+  .refine((e) => e.endTime.getTime() - e.startTime.getTime() <= MAX_ENTRY_MS, { path: ["endTime"], message: "An entry can be at most 7 days" })
+  .refine((e) => e.endTime.getTime() <= Date.now() + FUTURE_SLACK_MS, { path: ["endTime"], message: "End can't be in the future" });
+
+const timeEntrySchema = entryFields;
+
+const updateTimeEntrySchema = z.intersection(entryFields, z.object({ id: idSchema }));
 
 export async function getTimeEntries() {
   const { userId } = await auth();
@@ -120,6 +126,7 @@ export async function updateTimeEntry(data: z.infer<typeof updateTimeEntrySchema
 export async function deleteTimeEntry(id: string) {
     const { userId } = await auth();
     if (!userId) return { message: "Unauthorized" };
+    if (!idSchema.safeParse(id).success) return { message: "Time entry not found" };
 
     // Verify time entry belongs to user
     const existingEntry = await prisma.timeEntry.findFirst({
