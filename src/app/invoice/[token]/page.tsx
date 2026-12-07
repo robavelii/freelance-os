@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getInvoiceByToken, markInvoiceAsViewed } from "@/actions/public-invoice";
+import type { Metadata } from "next";
+import { getInvoiceByToken, markInvoiceAsViewed } from "@/lib/public-invoice";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -22,6 +23,11 @@ const statusLabels: Record<string, string> = {
   PAID: "Paid",
   OVERDUE: "Overdue",
   VOID: "Void",
+};
+
+/** Invoices are private documents behind an unguessable link: keep them out of search engines. */
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
 };
 
 interface PublicInvoicePageProps {
@@ -200,7 +206,7 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
                 <p className="text-red-700 dark:text-red-400 font-medium">
                   ⚠ This invoice is overdue. Payment was due on {format(invoice.dueDate, "MMM d, yyyy")}.
                 </p>
-                <PayInvoiceButton invoiceId={invoice.id} />
+                <PayInvoiceButton publicToken={invoice.publicToken} />
               </div>
             )}
 
@@ -209,7 +215,7 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
                 <p className="text-blue-700 dark:text-blue-400 font-medium">
                   Payment due by {format(invoice.dueDate, "MMM d, yyyy")}
                 </p>
-                <PayInvoiceButton invoiceId={invoice.id} />
+                <PayInvoiceButton publicToken={invoice.publicToken} />
               </div>
             )}
           </CardContent>

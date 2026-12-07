@@ -7,6 +7,7 @@ import { z } from "zod";
 import { generateInvoiceNumber } from "@/lib/invoice-number";
 import { getUserSettings } from "@/lib/settings";
 import { sendInvoiceEmail } from "@/lib/email/send-invoice";
+import { markOverdueInvoices } from "@/lib/overdue";
 
 const invoiceItemSchema = z.object({
   description: z.string().min(1, "Description is required"),
@@ -26,7 +27,7 @@ export async function getInvoices(statusFilter?: InvoiceStatus | "ALL") {
   if (!userId) throw new Error("Unauthorized");
 
   // Check for overdue invoices before fetching
-  await checkOverdueInvoicesInternal(userId);
+  await markOverdueInvoices(userId);
 
   // Build where clause with optional status filter 
   const where: { userId: string; status?: InvoiceStatus } = { userId };
@@ -42,38 +43,6 @@ export async function getInvoices(statusFilter?: InvoiceStatus | "ALL") {
     },
     orderBy: { createdAt: "desc" },
   });
-}
-
-/**
- * Internal function to check overdue invoices without auth check
- * Used by getInvoices which already has auth
- */
-async function checkOverdueInvoicesInternal(userId: string): Promise<number> {
-  const now = new Date();
-  
-  const overdueInvoices = await prisma.invoice.findMany({
-    where: {
-      userId,
-      dueDate: { lt: now },
-      status: { in: ["SENT", "VIEWED"] },
-    },
-    select: { id: true },
-  });
-
-  if (overdueInvoices.length === 0) {
-    return 0;
-  }
-
-  await prisma.invoice.updateMany({
-    where: {
-      id: { in: overdueInvoices.map((inv: { id: string }) => inv.id) },
-    },
-    data: {
-      status: "OVERDUE",
-    },
-  });
-
-  return overdueInvoices.length;
 }
 
 export async function getInvoice(id: string) {
@@ -249,27 +218,6 @@ export async function deleteInvoice(id: string) {
   } catch (e) {
     return { message: "Failed to delete invoice" };
   }
-}
-
-/**
- * Checks for overdue invoices and updates their status to OVERDUE
- * An invoice is overdue if:
- * - Due date is in the past
- * - Status is SENT or VIEWED (not DRAFT, PAID, or VOID)
- * 
- */
-export async function checkOverdueInvoices(userId: string): Promise<number> {
-  return checkOverdueInvoicesInternal(userId);
-}
-
-/**
- * Utility function to calculate days overdue for an invoice
- */
-export async function calculateDaysOverdue(dueDate: Date): Promise<number> {
-  const now = new Date();
-  const diffTime = now.getTime() - dueDate.getTime();
-  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-  return Math.max(0, diffDays);
 }
 
 /**

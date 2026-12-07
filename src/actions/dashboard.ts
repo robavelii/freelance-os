@@ -2,14 +2,14 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { checkOverdueInvoices } from "./invoices";
+import { markOverdueInvoices } from "@/lib/overdue";
 
 export async function getDashboardStats() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
   // Check and update overdue invoices on dashboard load
-  await checkOverdueInvoices(userId);
+  await markOverdueInvoices(userId);
 
   // Get total clients
   const totalClients = await prisma.client.count({
