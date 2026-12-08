@@ -1,197 +1,178 @@
-import { prisma } from "@/lib/prisma";
+import "server-only";
 
-export type InvoiceStatus = "DRAFT" | "SENT" | "VIEWED" | "PAID" | "OVERDUE" | "VOID";
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/lib/prisma/generated/client";
+import type { CurrencyTotal } from "@/lib/money";
+import { sortTotals } from "@/lib/money";
+import {
+  AWAITING_PAYMENT,
+  daysOverdue,
+  daysUntilDue,
+  overdueWhere,
+  startOfUtcDay,
+  type InvoiceStatus,
+} from "@/lib/invoice-status";
 
 export interface MonthlyIncome {
+  /** `YYYY-MM`, UTC. */
   month: string;
   amount: number;
 }
 
-export interface InvoiceWithClient {
+/** Twelve months of paid income in one currency. */
+export interface IncomeSeries {
+  currency: string;
+  months: MonthlyIncome[];
+  total: string;
+}
+
+/** What the dashboard lists need of an invoice: plain values, safe to pass to client components. */
+export interface InvoiceSummary {
   id: string;
   invoiceNumber: string;
-  status: string;
-  issueDate: Date;
+  status: InvoiceStatus;
   dueDate: Date;
-  totalAmount: number | { toNumber(): number };
+  totalAmount: string;
   currency: string;
-  client: { name: string };
+  clientName: string;
 }
 
 export interface OverdueInvoice {
-  invoice: InvoiceWithClient;
+  invoice: InvoiceSummary;
   daysOverdue: number;
 }
 
+export interface UpcomingInvoice {
+  invoice: InvoiceSummary;
+  daysUntilDue: number;
+}
+
 export interface DashboardAnalytics {
-  monthlyIncome: MonthlyIncome[];
-  totalOutstanding: number;
+  /** One series per currency paid in, the user's own currency first. */
+  income: IncomeSeries[];
+  /** Sent and not yet paid, per currency. Drafts are not owed yet. */
+  outstanding: CurrencyTotal[];
   overdueInvoices: OverdueInvoice[];
-  upcomingInvoices: InvoiceWithClient[];
+  upcomingInvoices: UpcomingInvoice[];
 }
 
-/**
- * Calculate the number of days an invoice is overdue
- * @param dueDate The due date of the invoice
- * @returns Number of days overdue (0 if not overdue)
- */
-export function calculateDaysOverdue(dueDate: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(dueDate);
-  due.setHours(0, 0, 0, 0);
-  
-  const diffTime = today.getTime() - due.getTime();
-  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-  
-  return Math.max(0, diffDays);
+const LIST_LIMIT = 10;
+
+const summarySelect = {
+  id: true,
+  invoiceNumber: true,
+  status: true,
+  dueDate: true,
+  totalAmount: true,
+  currency: true,
+  client: { select: { name: true } },
+} as const;
+
+function toSummary(invoice: {
+  id: string;
+  invoiceNumber: string;
+  status: InvoiceStatus;
+  dueDate: Date;
+  totalAmount: { toString(): string };
+  currency: string;
+  client: { name: string };
+}): InvoiceSummary {
+  return {
+    id: invoice.id,
+    invoiceNumber: invoice.invoiceNumber,
+    status: invoice.status,
+    dueDate: invoice.dueDate,
+    totalAmount: invoice.totalAmount.toString(),
+    currency: invoice.currency,
+    clientName: invoice.client.name,
+  };
 }
 
-/**
- * Check if an invoice is upcoming (due within specified days)
- * @param dueDate The due date of the invoice
- * @param days Number of days to look ahead
- * @returns True if the invoice is due within the specified days
- */
-export function isUpcoming(dueDate: Date, days: number): boolean {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(dueDate);
-  due.setHours(0, 0, 0, 0);
-  const futureDate = new Date(today);
-  futureDate.setDate(futureDate.getDate() + days);
-  
-  return due >= today && due <= futureDate;
-}
-
-
-/**
- * Get dashboard analytics for a user
- * @param userId The user ID to get analytics for
- * @returns Dashboard analytics including monthly income, outstanding amount, overdue and upcoming invoices
- */
-export async function getDashboardAnalytics(userId: string): Promise<DashboardAnalytics> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  // Calculate date 12 months ago for monthly income
-  const twelveMonthsAgo = new Date(today);
-  twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 11);
-  twelveMonthsAgo.setDate(1);
-  twelveMonthsAgo.setHours(0, 0, 0, 0);
-
-  // Get all PAID invoices for the last 12 months
-  const paidInvoices = await prisma.invoice.findMany({
-    where: {
-      userId,
-      status: "PAID",
-      paidAt: {
-        gte: twelveMonthsAgo,
-      },
-    },
-    select: {
-      totalAmount: true,
-      paidAt: true,
-    },
-  });
-
-  // Aggregate monthly income
-  const monthlyIncomeMap = new Map<string, number>();
-  
-  // Initialize all 12 months with 0
-  for (let i = 0; i < 12; i++) {
-    const date = new Date(today);
-    date.setMonth(date.getMonth() - (11 - i));
-    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-    monthlyIncomeMap.set(monthKey, 0);
+/** The last twelve `YYYY-MM` keys, oldest first, ending with `now`'s month (UTC). */
+export function lastTwelveMonths(now: Date): string[] {
+  const months: string[] = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    months.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
   }
+  return months;
+}
 
-  // Sum up paid invoices by month
-  for (const invoice of paidInvoices) {
-    if (invoice.paidAt) {
-      const monthKey = `${invoice.paidAt.getFullYear()}-${String(invoice.paidAt.getMonth() + 1).padStart(2, "0")}`;
-      const current = monthlyIncomeMap.get(monthKey) || 0;
-      monthlyIncomeMap.set(monthKey, current + Number(invoice.totalAmount));
+/** Paid income of the last twelve months per currency, summed by the database. */
+export async function getIncomeByCurrency(userId: string, defaultCurrency: string, now = new Date()): Promise<IncomeSeries[]> {
+  const months = lastTwelveMonths(now);
+  const from = new Date(`${months[0]}-01T00:00:00Z`);
+
+  const rows = await prisma.$queryRaw<{ month: string; currency: string; amount: string }[]>`
+    SELECT to_char(date_trunc('month', paid_at), 'YYYY-MM') AS month,
+           currency,
+           SUM(total_amount)::text AS amount
+    FROM invoices
+    WHERE user_id = ${userId} AND status = 'PAID' AND paid_at >= ${from}
+    GROUP BY 1, 2`;
+
+  const byCurrency = new Map<string, { months: Map<string, number>; total: Prisma.Decimal }>();
+  for (const row of rows) {
+    let series = byCurrency.get(row.currency);
+    if (!series) {
+      byCurrency.set(row.currency, (series = { months: new Map(), total: new Prisma.Decimal(0) }));
     }
+    series.months.set(row.month, Number(row.amount));
+    series.total = series.total.plus(row.amount);
   }
 
-  // Convert to array sorted by month
-  const monthlyIncome: MonthlyIncome[] = Array.from(monthlyIncomeMap.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, amount]) => ({ month, amount }));
-
-  // Calculate outstanding amount from unpaid invoices
-  const unpaidInvoices = await prisma.invoice.findMany({
-    where: {
-      userId,
-      status: {
-        notIn: ["PAID", "VOID"],
-      },
-    },
-    select: {
-      totalAmount: true,
-    },
-  });
-
-  const totalOutstanding = unpaidInvoices.reduce(
-    (sum: number, invoice: { totalAmount: unknown }) => sum + Number(invoice.totalAmount),
-    0
-  );
-
-  // Get overdue invoices with days calculation
-  const overdueInvoicesRaw = await prisma.invoice.findMany({
-    where: {
-      userId,
-      status: "OVERDUE",
-    },
-    include: {
-      client: {
-        select: {
-          name: true,
-        },
-      },
-    },
-    orderBy: {
-      dueDate: "asc",
-    },
-  });
-
-  const overdueInvoices: OverdueInvoice[] = overdueInvoicesRaw.map((invoice: InvoiceWithClient) => ({
-    invoice,
-    daysOverdue: calculateDaysOverdue(invoice.dueDate),
+  const income = [...byCurrency.entries()].map(([currency, series]) => ({
+    currency,
+    months: months.map((month) => ({ month, amount: series.months.get(month) ?? 0 })),
+    total: series.total.toString(),
   }));
+  return sortTotals(income, defaultCurrency);
+}
 
-  // Get upcoming invoices due within next 7 days
-  const sevenDaysFromNow = new Date(today);
-  sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
-
-  const upcomingInvoices = await prisma.invoice.findMany({
-    where: {
-      userId,
-      status: {
-        notIn: ["PAID", "VOID"],
-      },
-      dueDate: {
-        gte: today,
-        lte: sevenDaysFromNow,
-      },
-    },
-    include: {
-      client: {
-        select: {
-          name: true,
-        },
-      },
-    },
-    orderBy: {
-      dueDate: "asc",
-    },
+/** Totals per currency of the invoices matching `where`. */
+export async function sumByCurrency(where: object, defaultCurrency: string): Promise<CurrencyTotal[]> {
+  const groups = await prisma.invoice.groupBy({
+    by: ["currency"],
+    where,
+    _sum: { totalAmount: true },
   });
+  return sortTotals(
+    groups.map((g) => ({ currency: g.currency, amount: (g._sum.totalAmount ?? 0).toString() })),
+    defaultCurrency
+  );
+}
+
+export async function getDashboardAnalytics(userId: string, defaultCurrency: string, now = new Date()): Promise<DashboardAnalytics> {
+  const today = startOfUtcDay(now);
+  const weekAhead = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+  const [income, outstanding, overdue, upcoming] = await Promise.all([
+    getIncomeByCurrency(userId, defaultCurrency, now),
+    sumByCurrency({ userId, status: { in: AWAITING_PAYMENT } }, defaultCurrency),
+    prisma.invoice.findMany({
+      where: { userId, ...overdueWhere(today) },
+      select: summarySelect,
+      orderBy: { dueDate: "asc" },
+      take: LIST_LIMIT,
+    }),
+    prisma.invoice.findMany({
+      where: { userId, status: { in: ["SENT", "VIEWED"] }, dueDate: { gte: today, lte: weekAhead } },
+      select: summarySelect,
+      orderBy: { dueDate: "asc" },
+      take: LIST_LIMIT,
+    }),
+  ]);
 
   return {
-    monthlyIncome,
-    totalOutstanding,
-    overdueInvoices,
-    upcomingInvoices,
+    income,
+    outstanding,
+    overdueInvoices: overdue.map((inv) => ({
+      invoice: { ...toSummary(inv), status: "OVERDUE" },
+      daysOverdue: daysOverdue(inv.dueDate, today),
+    })),
+    upcomingInvoices: upcoming.map((inv) => ({
+      invoice: toSummary(inv),
+      daysUntilDue: daysUntilDue(inv.dueDate, today),
+    })),
   };
 }

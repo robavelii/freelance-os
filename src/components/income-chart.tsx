@@ -9,7 +9,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { MonthlyIncome } from "@/lib/analytics";
+import type { MonthlyIncome } from "@/lib/analytics";
 
 interface IncomeChartProps {
   data: MonthlyIncome[];

@@ -9,6 +9,11 @@ import { ExportCSVButton } from "@/components/export-csv-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import { auth } from "@clerk/nextjs/server";
+import { getUserSettings } from "@/lib/settings";
+import { sumByCurrency } from "@/lib/analytics";
+import { formatMoney, formatTotals } from "@/lib/money";
+import { AWAITING_PAYMENT, effectiveStatus, formatDueDate, startOfUtcDay } from "@/lib/invoice-status";
 
 const statusColors: Record<string, string> = {
   DRAFT: "bg-gray-500",
@@ -26,12 +31,19 @@ interface InvoicesPageProps {
 export default async function InvoicesPage({ searchParams }: InvoicesPageProps) {
   const params = await searchParams;
   const statusFilter = params.status as InvoiceStatus | "ALL" | undefined;
-  const invoices = await getInvoices(statusFilter);
-  const clients = await getClients();
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
 
-  const totalAmount = invoices
-    .filter((inv: any) => inv.status === "PAID")
-    .reduce((sum: number, invoice: any) => sum + Number(invoice.totalAmount), 0);
+  const settings = await getUserSettings(userId);
+  const [invoices, clients, invoiced, paid, outstanding] = await Promise.all([
+    getInvoices(statusFilter),
+    getClients(),
+    // Drafts and void invoices were never billed.
+    sumByCurrency({ userId, status: { in: [...AWAITING_PAYMENT, "PAID"] } }, settings.currency),
+    sumByCurrency({ userId, status: "PAID" }, settings.currency),
+    sumByCurrency({ userId, status: { in: AWAITING_PAYMENT } }, settings.currency),
+  ]);
+  const today = startOfUtcDay();
 
   return (
     <div className="flex flex-col gap-4">
@@ -40,7 +52,7 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
         <div className="flex flex-wrap items-center gap-2">
           <ExportCSVButton endpoint="invoices" />
           <InvoiceStatusFilter />
-          <InvoiceDialog clients={clients} />
+          <InvoiceDialog clients={clients} paymentTermsDays={settings.paymentTermsDays} />
         </div>
       </div>
 
@@ -50,9 +62,7 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
             <CardTitle>Total Invoiced</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">
-              ${invoices.reduce((sum: number, inv: any) => sum + Number(inv.totalAmount), 0).toFixed(2)}
-            </p>
+            <p className="text-3xl font-bold">{formatTotals(invoiced, settings.currency)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -60,7 +70,7 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
             <CardTitle>Total Paid</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-green-600">${totalAmount.toFixed(2)}</p>
+            <p className="text-3xl font-bold text-green-600">{formatTotals(paid, settings.currency)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -68,18 +78,15 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
             <CardTitle>Outstanding</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-orange-600">
-              ${invoices
-                .filter((inv: any) => inv.status !== "PAID" && inv.status !== "VOID")
-                .reduce((sum: number, inv: any) => sum + Number(inv.totalAmount), 0)
-                .toFixed(2)}
-            </p>
+            <p className="text-3xl font-bold text-orange-600">{formatTotals(outstanding, settings.currency)}</p>
           </CardContent>
         </Card>
       </div>
 
       <div className="grid gap-4">
-        {invoices.map((invoice: any) => (
+        {invoices.map((invoice) => {
+          const status = effectiveStatus(invoice.status, invoice.dueDate, today);
+          return (
           <Card key={invoice.id}>
             <CardHeader>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -87,8 +94,8 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
                   <CardTitle>{invoice.invoiceNumber}</CardTitle>
                   <CardDescription>{invoice.client.name}</CardDescription>
                 </div>
-                <Badge className={`w-fit ${statusColors[invoice.status]}`}>
-                  {invoice.status}
+                <Badge className={`w-fit ${statusColors[status]}`}>
+                  {status}
                 </Badge>
               </div>
             </CardHeader>
@@ -96,11 +103,11 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm text-muted-foreground">
                   <p>Issue Date: {format(invoice.issueDate, "MMM d, yyyy")}</p>
-                  <p>Due Date: {format(invoice.dueDate, "MMM d, yyyy")}</p>
+                  <p>Due Date: {formatDueDate(invoice.dueDate)}</p>
                   <p className="mt-2">{invoice.items.length} item(s)</p>
                 </div>
                 <div className="flex flex-col items-start gap-2 sm:items-end">
-                  <p className="text-2xl font-bold">${Number(invoice.totalAmount).toFixed(2)}</p>
+                  <p className="text-2xl font-bold">{formatMoney(invoice.totalAmount, invoice.currency)}</p>
                   <div className="flex flex-wrap gap-2">
                     <SendInvoiceDialog
                       invoiceId={invoice.id}
@@ -123,7 +130,8 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
               </div>
             </CardContent>
           </Card>
-        ))}
+          );
+        })}
         {invoices.length === 0 && (
           <div className="text-center py-10 text-muted-foreground">
             No invoices yet. Create one to get started.

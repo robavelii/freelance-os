@@ -1,25 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { OverdueInvoice } from "@/lib/analytics";
+import type { OverdueInvoice } from "@/lib/analytics";
+import { formatMoney } from "@/lib/money";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle } from "lucide-react";
 
 interface OverdueInvoicesProps {
   invoices: OverdueInvoice[];
-  currency?: string;
 }
 
-export function OverdueInvoices({ invoices, currency = "USD" }: OverdueInvoicesProps) {
-  const formatCurrency = (value: number | { toNumber(): number }) => {
-    const numValue = typeof value === "number" ? value : Number(value);
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-    }).format(numValue);
-  };
-
+export function OverdueInvoices({ invoices }: OverdueInvoicesProps) {
   if (invoices.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
@@ -39,11 +30,11 @@ export function OverdueInvoices({ invoices, currency = "USD" }: OverdueInvoicesP
         >
           <div className="flex flex-col gap-1">
             <span className="text-sm font-medium">{invoice.invoiceNumber}</span>
-            <span className="text-xs text-muted-foreground">{invoice.client.name}</span>
+            <span className="text-xs text-muted-foreground">{invoice.clientName}</span>
           </div>
           <div className="flex flex-col items-end gap-1">
             <span className="text-sm font-bold">
-              {formatCurrency(invoice.totalAmount)}
+              {formatMoney(invoice.totalAmount, invoice.currency)}
             </span>
             <Badge variant="destructive" className="text-xs">
               {daysOverdue} {daysOverdue === 1 ? "day" : "days"} overdue

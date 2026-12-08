@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "./prisma";
 
 export interface InvoiceNumberParts {
@@ -37,60 +38,28 @@ export function parseInvoiceNumber(invoiceNumber: string): InvoiceNumberParts {
 }
 
 /**
- * Generates the next sequential invoice number for a user
- * Handles year boundary reset (sequence resets to 0001 on new year)
+ * Generates the next sequential invoice number for a user. The sequence
+ * starts again at 0001 each (UTC) year.
+ *
+ * One statement claims the number: Postgres serializes concurrent upserts
+ * on the (user_id, year) key, so two invoices created at the same moment
+ * can't get the same sequence. The old read-then-write transaction could,
+ * since two reads saw the same value before either write.
  */
 export async function generateInvoiceNumber(
   userId: string,
   prefix: string = "INV"
 ): Promise<string> {
-  const currentYear = new Date().getFullYear();
+  const year = new Date().getUTCFullYear();
 
-  // Use upsert to atomically get or create the sequence record
-  // Then increment the sequence
-  const sequence = await prisma.$transaction(async (tx) => {
-    // Try to find existing sequence for this user and year
-    const existing = await tx.invoiceSequence.findUnique({
-      where: {
-        userId_year: {
-          userId,
-          year: currentYear,
-        },
-      },
-    });
+  const [row] = await prisma.$queryRaw<{ sequence: number }[]>`
+    INSERT INTO invoice_sequences (id, user_id, year, sequence)
+    VALUES (${randomUUID()}, ${userId}, ${year}, 1)
+    ON CONFLICT (user_id, year)
+    DO UPDATE SET sequence = invoice_sequences.sequence + 1
+    RETURNING sequence`;
 
-    if (existing) {
-      // Increment existing sequence
-      const updated = await tx.invoiceSequence.update({
-        where: {
-          userId_year: {
-            userId,
-            year: currentYear,
-          },
-        },
-        data: {
-          sequence: existing.sequence + 1,
-        },
-      });
-      return updated.sequence;
-    } else {
-      // Create new sequence starting at 1 for new year
-      const created = await tx.invoiceSequence.create({
-        data: {
-          userId,
-          year: currentYear,
-          sequence: 1,
-        },
-      });
-      return created.sequence;
-    }
-  });
-
-  return formatInvoiceNumber({
-    prefix,
-    year: currentYear,
-    sequence,
-  });
+  return formatInvoiceNumber({ prefix, year, sequence: row.sequence });
 }
 
 /**

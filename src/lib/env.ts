@@ -30,6 +30,9 @@ const schema = z.object({
   RESEND_FROM_EMAIL: optional,
 
   GEMINI_API_KEY: optional,
+
+  /** Vercel sends it to /api/cron/overdue; without it the nightly overdue job is refused. */
+  CRON_SECRET: z.preprocess(blank, z.string().min(16, "use at least 16 characters").optional()),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -68,6 +71,9 @@ export function checkEnvAtBoot() {
   }
   if (on.email && !env.RESEND_FROM_EMAIL) {
     console.warn("FreelanceOS: RESEND_FROM_EMAIL is not set; Resend's test sender only delivers to your own address.");
+  }
+  if (process.env.NODE_ENV === "production" && !env.CRON_SECRET) {
+    console.warn("FreelanceOS: CRON_SECRET is not set; the nightly job that marks invoices overdue will be refused.");
   }
   if (process.env.NODE_ENV === "production" && !env.NEXT_PUBLIC_APP_URL && !process.env.VERCEL_PROJECT_PRODUCTION_URL) {
     console.warn("FreelanceOS: NEXT_PUBLIC_APP_URL is not set; links in emails and Stripe redirects may be wrong.");

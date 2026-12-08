@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { format } from "date-fns";
 import { PayInvoiceButton } from "@/components/pay-invoice-button";
+import { formatMoney } from "@/lib/money";
+import { effectiveStatus, formatDueDate } from "@/lib/invoice-status";
 
 const statusColors: Record<string, string> = {
   DRAFT: "bg-gray-500",
@@ -59,14 +61,9 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
   // Update status to VIEWED on first access (if SENT)
   await markInvoiceAsViewed(token);
 
-  // Format currency
-  const formatCurrency = (amount: number | string) => {
-    const num = typeof amount === "string" ? parseFloat(amount) : amount;
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: invoice.currency,
-    }).format(num);
-  };
+  const formatCurrency = (amount: { toString(): string }) => formatMoney(amount, invoice.currency);
+  // Past its due date it is overdue, even before the nightly job stores that.
+  const status = effectiveStatus(invoice.status, invoice.dueDate);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-8 px-4">
@@ -78,8 +75,8 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
                 <p className="text-sm text-muted-foreground mb-1">Invoice</p>
                 <CardTitle className="text-2xl">{invoice.invoiceNumber}</CardTitle>
               </div>
-              <Badge className={statusColors[invoice.status]}>
-                {statusLabels[invoice.status]}
+              <Badge className={statusColors[status]}>
+                {statusLabels[status]}
               </Badge>
             </div>
           </CardHeader>
@@ -144,11 +141,11 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Due Date</p>
-                <p className="font-medium">{format(invoice.dueDate, "MMM d, yyyy")}</p>
+                <p className="font-medium">{formatDueDate(invoice.dueDate)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Status</p>
-                <p className="font-medium">{statusLabels[invoice.status]}</p>
+                <p className="font-medium">{statusLabels[status]}</p>
               </div>
             </div>
 
@@ -172,8 +169,8 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
                       <tr key={item.id} className="border-b">
                         <td className="py-3">{item.description}</td>
                         <td className="py-3 text-right">{Number(item.quantity)}</td>
-                        <td className="py-3 text-right">{formatCurrency(Number(item.price))}</td>
-                        <td className="py-3 text-right">{formatCurrency(Number(item.amount))}</td>
+                        <td className="py-3 text-right">{formatCurrency(item.price)}</td>
+                        <td className="py-3 text-right">{formatCurrency(item.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -186,13 +183,13 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
               <div className="w-64">
                 <div className="flex justify-between py-2 border-t-2 border-primary">
                   <span className="font-semibold">Total</span>
-                  <span className="font-bold text-xl">{formatCurrency(Number(invoice.totalAmount))}</span>
+                  <span className="font-bold text-xl">{formatCurrency(invoice.totalAmount)}</span>
                 </div>
               </div>
             </div>
 
             {/* Payment Status Message */}
-            {invoice.status === "PAID" && (
+            {status === "PAID" && (
               <div className="mt-8 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg text-center">
                 <p className="text-green-700 dark:text-green-400 font-medium">
                   ✓ This invoice has been paid
@@ -201,19 +198,19 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
               </div>
             )}
 
-            {invoice.status === "OVERDUE" && (
+            {status === "OVERDUE" && (
               <div className="mt-8 p-4 bg-red-50 dark:bg-red-900/20 rounded-lg text-center space-y-4">
                 <p className="text-red-700 dark:text-red-400 font-medium">
-                  ⚠ This invoice is overdue. Payment was due on {format(invoice.dueDate, "MMM d, yyyy")}.
+                  ⚠ This invoice is overdue. Payment was due on {formatDueDate(invoice.dueDate)}.
                 </p>
                 <PayInvoiceButton publicToken={invoice.publicToken} />
               </div>
             )}
 
-            {(invoice.status === "SENT" || invoice.status === "VIEWED") && (
+            {(status === "SENT" || status === "VIEWED") && (
               <div className="mt-8 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-center space-y-4">
                 <p className="text-blue-700 dark:text-blue-400 font-medium">
-                  Payment due by {format(invoice.dueDate, "MMM d, yyyy")}
+                  Payment due by {formatDueDate(invoice.dueDate)}
                 </p>
                 <PayInvoiceButton publicToken={invoice.publicToken} />
               </div>

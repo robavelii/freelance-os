@@ -4,13 +4,22 @@ import { DeleteExpenseButton } from "@/components/delete-expense-button";
 import { ExportCSVButton } from "@/components/export-csv-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
+import { auth } from "@clerk/nextjs/server";
+import { prisma } from "@/lib/prisma";
+import { getUserSettings } from "@/lib/settings";
+import { formatMoney } from "@/lib/money";
 
 export default async function ExpensesPage() {
-  const expenses = await getExpenses();
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
 
-  const totalExpenses = expenses.reduce((sum: number, expense: { amount: any }) => {
-    return sum + Number(expense.amount);
-  }, 0);
+  // Expenses carry no currency of their own: they are in the user's currency.
+  const [expenses, settings, total] = await Promise.all([
+    getExpenses(),
+    getUserSettings(userId),
+    prisma.expense.aggregate({ where: { userId }, _sum: { amount: true } }),
+  ]);
+  const totalExpenses = total._sum.amount ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -27,7 +36,7 @@ export default async function ExpensesPage() {
           <CardTitle>Total Expenses</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-3xl font-bold">${totalExpenses.toFixed(2)}</p>
+          <p className="text-3xl font-bold">{formatMoney(totalExpenses, settings.currency)}</p>
         </CardContent>
       </Card>
 
@@ -42,7 +51,7 @@ export default async function ExpensesPage() {
                 </span>
               </div>
               <div className="flex items-center gap-4">
-                <span className="text-lg font-bold">${Number(expense.amount).toFixed(2)}</span>
+                <span className="text-lg font-bold">{formatMoney(expense.amount, settings.currency)}</span>
                 <DeleteExpenseButton expenseId={expense.id} />
               </div>
             </CardContent>
