@@ -5,8 +5,10 @@ import { TimeEntryDialog } from "@/components/time-entry-dialog";
 import { TimeEntryCard } from "@/components/time-entry-card";
 import { format, isToday, isYesterday, startOfDay } from "date-fns";
 import { formatDuration } from "@/lib/invoice-status";
+import { Pagination } from "@/components/pagination";
+import { pageCount, parsePage } from "@/lib/pagination";
 
-type TimeEntryWithProject = Awaited<ReturnType<typeof getTimeEntries>>[number];
+type TimeEntryWithProject = Awaited<ReturnType<typeof getTimeEntries>>["entries"][number];
 
 interface GroupedEntries {
   date: Date;
@@ -51,8 +53,13 @@ function groupEntriesByDate(entries: TimeEntryWithProject[]): GroupedEntries[] {
 
 
 
-export default async function TimerPage() {
-  const [projects, timeEntries, running] = await Promise.all([getProjects(), getTimeEntries(), getRunningTimer()]);
+export default async function TimerPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = parsePage((await searchParams).page);
+  const [projects, { entries: timeEntries, total }, running] = await Promise.all([
+    getProjects(),
+    getTimeEntries(page),
+    getRunningTimer(),
+  ]);
   const groupedEntries = groupEntriesByDate(timeEntries);
 
   return (
@@ -94,6 +101,7 @@ export default async function TimerPage() {
             </div>
           ))
         )}
+        <Pagination page={page} pageCount={pageCount(total, 50)} path="/timer" />
       </div>
     </div>
   );

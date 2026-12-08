@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import Link from "next/link";
+import { Pagination } from "@/components/pagination";
+import { pageCount, parsePage } from "@/lib/pagination";
 import { auth } from "@clerk/nextjs/server";
 import { getUserSettings } from "@/lib/settings";
 import { sumByCurrency } from "@/lib/analytics";
@@ -26,7 +28,7 @@ const statusColors: Record<string, string> = {
 };
 
 interface InvoicesPageProps {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }
 
 export default async function InvoicesPage({ searchParams }: InvoicesPageProps) {
@@ -36,8 +38,9 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
   if (!userId) throw new Error("Unauthorized");
 
   const settings = await getUserSettings(userId);
-  const [invoices, clients, invoiced, paid, outstanding] = await Promise.all([
-    getInvoices(statusFilter),
+  const page = parsePage(params.page);
+  const [{ invoices, total }, clients, invoiced, paid, outstanding] = await Promise.all([
+    getInvoices(statusFilter, page),
     getClients(),
     // Drafts and void invoices were never billed.
     sumByCurrency({ userId, status: { in: [...AWAITING_PAYMENT, "PAID"] } }, settings.currency),
@@ -107,7 +110,7 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
                 <div className="text-sm text-muted-foreground">
                   <p>Issue Date: {format(invoice.issueDate, "MMM d, yyyy")}</p>
                   <p>Due Date: {formatDueDate(invoice.dueDate)}</p>
-                  <p className="mt-2">{invoice.items.length} item(s)</p>
+                  <p className="mt-2">{invoice._count.items} item{invoice._count.items === 1 ? "" : "s"}</p>
                 </div>
                 <div className="flex flex-col items-start gap-2 sm:items-end">
                   <p className="text-2xl font-bold">{formatMoney(invoice.totalAmount, invoice.currency)}</p>
@@ -140,6 +143,7 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
             No invoices yet. Create one to get started.
           </div>
         )}
+        <Pagination page={page} pageCount={pageCount(total)} path="/invoices" params={{ status: params.status }} />
       </div>
     </div>
   );

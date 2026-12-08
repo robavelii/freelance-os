@@ -8,14 +8,17 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { getUserSettings } from "@/lib/settings";
 import { formatMoney } from "@/lib/money";
+import { Pagination } from "@/components/pagination";
+import { pageCount, parsePage } from "@/lib/pagination";
 
-export default async function ExpensesPage() {
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = parsePage((await searchParams).page);
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
   // Expenses carry no currency of their own: they are in the user's currency.
-  const [expenses, settings, total] = await Promise.all([
-    getExpenses(),
+  const [{ expenses, total: count }, settings, total] = await Promise.all([
+    getExpenses(page),
     getUserSettings(userId),
     prisma.expense.aggregate({ where: { userId }, _sum: { amount: true } }),
   ]);
@@ -62,6 +65,7 @@ export default async function ExpensesPage() {
             No expenses recorded yet. Add one to start tracking.
           </div>
         )}
+        <Pagination page={page} pageCount={pageCount(count)} path="/expenses" />
       </div>
     </div>
   );

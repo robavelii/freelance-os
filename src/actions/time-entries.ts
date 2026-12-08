@@ -2,6 +2,7 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { pageArgs, parsePage } from "@/lib/pagination";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dateInput, id as idSchema, text } from "@/lib/validation";
@@ -26,25 +27,31 @@ const timeEntrySchema = entryFields;
 
 const updateTimeEntrySchema = z.intersection(entryFields, z.object({ id: idSchema }));
 
-export async function getTimeEntries() {
+export async function getTimeEntries(page = 1) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
   // Finished entries only: the running one belongs to the timer.
-  const entries = await prisma.timeEntry.findMany({
-    where: { project: { client: { userId } }, endTime: { not: null } },
-    orderBy: { startTime: "desc" },
-    include: { project: { include: { client: true } } }
-  });
+  const where = { project: { client: { userId } }, endTime: { not: null } };
+  const [entries, total] = await Promise.all([
+    prisma.timeEntry.findMany({
+      where,
+      orderBy: [{ startTime: "desc" }, { id: "desc" }],
+      include: { project: { include: { client: true } } },
+      ...pageArgs(parsePage(String(page)), 50),
+    }),
+    prisma.timeEntry.count({ where }),
+  ]);
 
   // Convert Decimal to number for client component serialization
-  return entries.map(entry => ({
+  const rows = entries.map(entry => ({
     ...entry,
     project: {
       ...entry.project,
       hourlyRate: entry.project.hourlyRate ? Number(entry.project.hourlyRate) : null,
     }
   }));
+  return { entries: rows, total };
 }
 
 export async function createTimeEntry(data: z.infer<typeof timeEntrySchema>) {

@@ -2,6 +2,7 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { pageArgs, parsePage } from "@/lib/pagination";
 import { ensureUser } from "@/lib/users";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -14,14 +15,19 @@ const expenseSchema = z.object({
   receiptUrl: z.preprocess((v) => (v === "" ? undefined : v), httpsUrl.optional()),
 });
 
-export async function getExpenses() {
+export async function getExpenses(page = 1) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
-  return await prisma.expense.findMany({
-    where: { userId },
-    orderBy: { date: "desc" },
-  });
+  const [expenses, total] = await Promise.all([
+    prisma.expense.findMany({
+      where: { userId },
+      orderBy: [{ date: "desc" }, { id: "desc" }],
+      ...pageArgs(parsePage(String(page))),
+    }),
+    prisma.expense.count({ where: { userId } }),
+  ]);
+  return { expenses, total };
 }
 
 export async function createExpense(prevState: any, formData: FormData) {
