@@ -1,34 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { InvoiceWithClient } from "@/lib/analytics";
+import type { UpcomingInvoice } from "@/lib/analytics";
+import { formatMoney } from "@/lib/money";
 import { Badge } from "@/components/ui/badge";
 import { Calendar } from "lucide-react";
-import { format, differenceInDays } from "date-fns";
 
 interface UpcomingInvoicesProps {
-  invoices: InvoiceWithClient[];
-  currency?: string;
+  invoices: UpcomingInvoice[];
 }
 
-export function UpcomingInvoices({ invoices, currency = "USD" }: UpcomingInvoicesProps) {
-  const formatCurrency = (value: number | { toNumber(): number }) => {
-    const numValue = typeof value === "number" ? value : Number(value);
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-    }).format(numValue);
-  };
-
-  const getDaysUntilDue = (dueDate: Date) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const due = new Date(dueDate);
-    due.setHours(0, 0, 0, 0);
-    return differenceInDays(due, today);
-  };
-
+export function UpcomingInvoices({ invoices }: UpcomingInvoicesProps) {
   if (invoices.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
@@ -40,8 +22,7 @@ export function UpcomingInvoices({ invoices, currency = "USD" }: UpcomingInvoice
 
   return (
     <div className="space-y-4">
-      {invoices.map((invoice) => {
-        const daysUntilDue = getDaysUntilDue(invoice.dueDate);
+      {invoices.map(({ invoice, daysUntilDue }) => {
         return (
           <Link
             key={invoice.id}
@@ -50,11 +31,11 @@ export function UpcomingInvoices({ invoices, currency = "USD" }: UpcomingInvoice
           >
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">{invoice.invoiceNumber}</span>
-              <span className="text-xs text-muted-foreground">{invoice.client.name}</span>
+              <span className="text-xs text-muted-foreground">{invoice.clientName}</span>
             </div>
             <div className="flex flex-col items-end gap-1">
               <span className="text-sm font-bold">
-                {formatCurrency(invoice.totalAmount)}
+                {formatMoney(invoice.totalAmount, invoice.currency)}
               </span>
               <Badge variant={daysUntilDue <= 2 ? "secondary" : "outline"} className="text-xs">
                 {daysUntilDue === 0

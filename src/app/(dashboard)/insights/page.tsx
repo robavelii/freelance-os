@@ -4,28 +4,29 @@ import { getDashboardStats } from "@/actions/dashboard";
 import { getDashboardAnalytics } from "@/lib/analytics";
 import { getInsightsForUser } from "@/lib/ai";
 import { auth } from "@clerk/nextjs/server";
+import { formatTotals } from "@/lib/money";
 
 export default async function InsightsPage() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
   // Fetch real data
-  const [stats, analytics] = await Promise.all([
-    getDashboardStats(),
-    getDashboardAnalytics(userId),
-  ]);
+  const stats = await getDashboardStats();
+  const analytics = await getDashboardAnalytics(userId, stats.currency);
+  const revenue = analytics.income.map((series) => ({ currency: series.currency, amount: series.total }));
 
-  // Prepare data for AI
+  // Prepare data for AI. Amounts stay per currency: adding dollars to euros means nothing.
   const aiData = {
-    totalRevenue: analytics.monthlyIncome.reduce((acc: number, curr: any) => acc + curr.total, 0),
-    outstanding: analytics.totalOutstanding,
-    activeProjects: stats.totalProjects,
-    recentInvoices: stats.recentInvoices.map((inv: any) => ({
-      amount: inv.totalAmount,
+    paidLast12MonthsByCurrency: revenue,
+    outstandingByCurrency: analytics.outstanding,
+    activeProjects: stats.activeProjects,
+    recentInvoices: stats.recentInvoices.map((inv) => ({
+      amount: inv.totalAmount.toString(),
+      currency: inv.currency,
       status: inv.status,
-      client: inv.client.name
+      client: inv.client.name,
     })),
-    recentTime: stats.recentTimeEntries.length
+    recentTime: stats.recentTimeEntries.length,
   };
 
   // Generate AI insights
@@ -54,10 +55,10 @@ export default async function InsightsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              ${analytics.monthlyIncome.reduce((acc: number, curr: any) => acc + curr.total, 0).toFixed(0)}
+              {formatTotals(revenue, stats.currency)}
             </div>
             <p className="text-xs text-muted-foreground">
-              Total Revenue (L12M)
+              Paid in the last 12 months
             </p>
             <div className="mt-4 rounded-md bg-primary/10 p-3">
               <p className="text-sm text-primary">

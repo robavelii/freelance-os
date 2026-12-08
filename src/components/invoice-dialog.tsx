@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { createInvoice } from "@/actions/invoices"
+import { dateInputValue } from "@/lib/invoice-status"
 
 const formSchema = z.object({
   clientId: z.string().min(1, "Client is required"),
@@ -34,15 +35,17 @@ const formSchema = z.object({
 
 interface InvoiceDialogProps {
   clients: { id: string; name: string }[]
+  /** The user's payment terms: the due date starts this many days out. */
+  paymentTermsDays: number
 }
 
-export function InvoiceDialog({ clients }: InvoiceDialogProps) {
+export function InvoiceDialog({ clients, paymentTermsDays }: InvoiceDialogProps) {
   const [open, setOpen] = useState(false)
   const { register, handleSubmit, formState: { errors }, reset, setValue, watch, control } = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       items: [{ description: "", quantity: "1", price: "" }],
-      dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days from now
+      dueDate: dateInputValue(paymentTermsDays),
     }
   })
 

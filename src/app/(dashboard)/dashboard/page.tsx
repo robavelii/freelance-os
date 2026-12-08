@@ -7,15 +7,16 @@ import { IncomeChart } from "@/components/income-chart";
 import { OverdueInvoices } from "@/components/overdue-invoices";
 import { UpcomingInvoices } from "@/components/upcoming-invoices";
 import { auth } from "@clerk/nextjs/server";
+import { formatMoney, formatTotals } from "@/lib/money";
+import { formatDuration } from "@/lib/invoice-status";
 
 export default async function DashboardPage() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
-  const [stats, analytics] = await Promise.all([
-    getDashboardStats(),
-    getDashboardAnalytics(userId),
-  ]);
+  const stats = await getDashboardStats();
+  const analytics = await getDashboardAnalytics(userId, stats.currency);
+  const [mainIncome, ...otherIncome] = analytics.income;
 
   return (
     <div className="flex flex-col gap-8">
@@ -35,13 +36,13 @@ export default async function DashboardPage() {
             <Users className="h-24 w-24 text-primary" />
           </div>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Clients</CardTitle>
+            <CardTitle className="text-sm font-medium">Clients</CardTitle>
             <Users className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{stats.totalClients}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              Active relationships
+              All clients
             </p>
           </CardContent>
         </Card>
@@ -55,7 +56,7 @@ export default async function DashboardPage() {
             <Briefcase className="h-4 w-4 text-purple-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{stats.totalProjects}</div>
+            <div className="text-3xl font-bold">{stats.activeProjects}</div>
             <p className="text-xs text-muted-foreground mt-1">
               In progress
             </p>
@@ -71,9 +72,9 @@ export default async function DashboardPage() {
             <Clock className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{stats.totalHours}h</div>
+            <div className="text-3xl font-bold">{(stats.trackedSeconds / 3600).toFixed(1)}h</div>
             <p className="text-xs text-muted-foreground mt-1">
-              Total billable time
+              All finished time entries
             </p>
           </CardContent>
         </Card>
@@ -88,10 +89,10 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-green-500">
-              ${analytics.totalOutstanding.toFixed(2)}
+              {formatTotals(analytics.outstanding, stats.currency)}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              From unpaid invoices
+              Sent and not yet paid
             </p>
           </CardContent>
         </Card>
@@ -100,10 +101,23 @@ export default async function DashboardPage() {
       {/* Income Chart */}
       <Card className="glass-card">
         <CardHeader>
-          <CardTitle>Monthly Income (Last 12 Months)</CardTitle>
+          <CardTitle>
+            Paid per month, last 12 months{mainIncome ? ` (${mainIncome.currency})` : ""}
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <IncomeChart data={analytics.monthlyIncome} />
+          {mainIncome ? (
+            <IncomeChart data={mainIncome.months} currency={mainIncome.currency} />
+          ) : (
+            <p className="text-sm text-muted-foreground text-center py-12">
+              No invoices paid in the last 12 months.
+            </p>
+          )}
+          {otherIncome.length > 0 && (
+            <p className="text-sm text-muted-foreground mt-4">
+              Also paid in other currencies: {formatTotals(otherIncome.map((s) => ({ currency: s.currency, amount: s.total })), stats.currency)}
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -153,9 +167,7 @@ export default async function DashboardPage() {
                     </span>
                   </div>
                   <span className="text-sm font-mono bg-primary/10 text-primary px-2 py-1 rounded">
-                    {entry.duration
-                      ? new Date(entry.duration * 1000).toISOString().slice(11, 19)
-                      : "00:00:00"}
+                    {entry.duration != null ? formatDuration(entry.duration) : "Running"}
                   </span>
                 </div>
               ))}
@@ -184,7 +196,7 @@ export default async function DashboardPage() {
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-bold">
-                      ${Number(invoice.totalAmount).toFixed(2)}
+                      {formatMoney(invoice.totalAmount, invoice.currency)}
                     </div>
                     <div className="text-xs text-muted-foreground">{invoice.status}</div>
                   </div>
