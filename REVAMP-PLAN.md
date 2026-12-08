@@ -83,10 +83,25 @@ Hallmark's own rule fits here too: in an existing project it names the files it 
 
 ## Phase 4: tests and tooling
 
-- **Tests that test the app.** 9 of the 10 test files re-implement the functions they test instead of importing them. Replace them with tests of the real modules, then add tests for the actions (auth and ownership) and the webhook.
-- **One end-to-end smoke test** (Playwright): sign in, create a client, project and invoice, open the public link, pay in Stripe test mode.
-- **CI on every PR:** lint, `tsc --noEmit`, unit tests, build.
-- **Cleanup:** remove the dead code (`lib/email.ts`, `calculateDueDate`, `parseCSV`, `GlobalLoader` and others), the ~20 `any`s, the empty `catch` blocks, and the duplicate Stripe, Resend, settings and `InvoiceStatus` definitions. Move `@types/nodemailer` to dev and declare `dotenv`.
+Surveyed 2026-12-08, after Phases 0–3 merged. Where it stands:
+
+- 14 test files (80 cases, fast-check). **9 re-implement what they test** and import nothing from `src`: analytics, email, invoice-number, invoice-status, pdf, public-view, settings, stripe, time-tracking. Only clerk-user, csv, invoice-dates-money, pagination and validation test real code.
+- **No tests** for the 7 server-action files or the 8 API routes (both webhooks, checkout, cron, PDF, 3 exports).
+- **No CI** beyond Vercel's build and GitGuardian: lint, types and tests never run on a PR.
+- ESLint: 6 errors, 23 warnings (17 unused vars, 4 `any`, 4 react-hooks, 2 img/alt).
+- Leftovers: `GlobalLoader` (unused), `calculateDueDate` in `lib/settings.ts` (unused outside a test), `InvoiceStatus` defined in both `lib/invoice-status.ts` and `lib/validation.ts`, and copied again in 4 tests.
+
+Five stacked PRs, CI first so everything after it is checked:
+
+| PR | What | Done when |
+|---|---|---|
+| 4.1 CI | GitHub Actions on every PR and push to main: `npm ci`, `prisma generate`, lint, `tsc --noEmit`, vitest, build (placeholder Clerk keys). Fix the 6 lint errors so it starts green. Add a `typecheck` script. | Workflow green on its own PR |
+| 4.2 Real unit tests | Rewrite the 9 copied tests against the real modules. Where the logic only lives inside an action or route (payment amount check, duration, invoice numbering), extract a pure function first and test that. Drop cases with no real counterpart. | No test file defines its own copy of app types or logic |
+| 4.3 Actions and routes | A second vitest project that runs against a real Postgres (service container in CI, `prisma migrate deploy`), mocking only Clerk's `auth()`. Cover: ownership on every action (user B cannot read, change or delete user A's records); invoice status transitions; Stripe webhook (bad signature, amount or currency mismatch, replayed event); Clerk webhook (signature, create, update, delete); cron secret; exports and PDF scoped to the owner; checkout refuses paid and void invoices. | Every action and route has at least one auth/ownership test |
+| 4.4 Cleanup | Remove dead code, the 4 `any`s and 17 unused vars; one `InvoiceStatus`; fix the react-hooks warnings; check deps (`@types/*` in dev). Then run lint with `--max-warnings 0` in CI. | Lint 0 errors, 0 warnings |
+| 4.5 End-to-end smoke | Playwright with `@clerk/testing`: sign in, create client, project and invoice, send, open the public link, pay with a Stripe test card, see Paid. Runs locally against a dev DB; in CI on demand and nightly, not per PR. | Passes locally and in one CI run |
+
+Not in Phase 4, but before real users: move production from the Clerk development instance to a production instance.
 
 ## Decisions for you
 
@@ -103,4 +118,4 @@ Hallmark's own rule fits here too: in an existing project it names the files it 
 | 1 Correct numbers | 4–5 | 2–3 days |
 | 2 Honest product | 3–5 | 2–4 days, depends on decisions 1–2 |
 | 3 Redesign | 5 | 3–5 days |
-| 4 Tests and tooling | 2–3 | 1–2 days, partly alongside the others |
+| 4 Tests and tooling | 5 | 2–3 days |
