@@ -5,8 +5,8 @@ import { createCheckoutSession } from "@/actions/stripe";
 import Link from "next/link";
 
 // Get price IDs server-side
-const PRICE_PRO = process.env.STRIPE_PRICE_PRO || "price_pro_placeholder";
-const PRICE_AGENCY = process.env.STRIPE_PRICE_AGENCY || "price_agency_placeholder";
+const PRICE_PRO = process.env.STRIPE_PRICE_PRO ?? "";
+const PRICE_AGENCY = process.env.STRIPE_PRICE_AGENCY ?? "";
 
 export default function PricingPage() {
   // Bind the server action with the price ID

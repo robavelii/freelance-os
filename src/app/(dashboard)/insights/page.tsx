@@ -2,7 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Brain, TrendingUp, AlertTriangle, Lightbulb, ArrowUpRight, DollarSign } from "lucide-react";
 import { getDashboardStats } from "@/actions/dashboard";
 import { getDashboardAnalytics } from "@/lib/analytics";
-import { generateInsights } from "@/lib/ai";
+import { getInsightsForUser } from "@/lib/ai";
 import { auth } from "@clerk/nextjs/server";
 
 export default async function InsightsPage() {
@@ -29,7 +29,7 @@ export default async function InsightsPage() {
   };
 
   // Generate AI insights
-  const insights = await generateInsights(aiData);
+  const insights = await getInsightsForUser(userId, aiData);
 
   return (
     <div className="flex-1 space-y-8 p-8 pt-6">
