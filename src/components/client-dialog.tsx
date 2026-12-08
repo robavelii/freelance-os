@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus } from "lucide-react"
+import { Pencil, Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { createClient } from "@/actions/clients"
+import { createClient, updateClient } from "@/actions/clients"
 import { toast } from "sonner"
 
 const formSchema = z.object({
@@ -28,38 +28,52 @@ const formSchema = z.object({
   address: z.string().optional(),
 })
 
-export function ClientDialog() {
+interface ClientDialogProps {
+  /** Given: edit this client. Omitted: add a new one. */
+  client?: { id: string; name: string; email: string | null; company: string | null; address: string | null }
+}
+
+export function ClientDialog({ client }: ClientDialogProps) {
   const [open, setOpen] = useState(false)
+  const editing = Boolean(client)
   const { register, handleSubmit, formState: { errors }, reset } = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    defaultValues: client
+      ? { name: client.name, email: client.email ?? "", company: client.company ?? "", address: client.address ?? "" }
+      : undefined,
   })
 
   const onSubmit = async (data: z.infer<typeof formSchema>) => {
     const formData = new FormData()
-    Object.entries(data).forEach(([key, value]) => {
-        if (value) formData.append(key, value)
-    })
+    // Every field, empty ones too: on edit an empty field clears the stored value.
+    Object.entries(data).forEach(([key, value]) => formData.append(key, value ?? ""))
 
-    const result = await createClient(null, formData)
+    const result = client ? await updateClient(client.id, formData) : await createClient(null, formData)
     if (result.success) {
       setOpen(false)
-      reset()
-      toast.success("Client created successfully")
+      if (!client) reset()
+      toast.success(result.message)
     } else {
-        toast.error("Failed to create client")
+      toast.error(result.message || "Failed to save client")
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button><Plus className="mr-2 h-4 w-4" /> Add Client</Button>
+        {editing ? (
+          <Button variant="outline"><Pencil className="mr-2 h-4 w-4" /> Edit</Button>
+        ) : (
+          <Button><Plus className="mr-2 h-4 w-4" /> Add Client</Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Add Client</DialogTitle>
+          <DialogTitle>{editing ? "Edit Client" : "Add Client"}</DialogTitle>
           <DialogDescription>
-            Add a new client to manage projects and invoices.
+            {editing
+              ? "Invoices show the client's current details, so changes also appear on existing invoices and their PDFs."
+              : "Add a new client to manage projects and invoices."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 py-4">
@@ -82,7 +96,7 @@ export function ClientDialog() {
             <Input id="address" {...register("address")} />
           </div>
           <DialogFooter>
-            <Button type="submit">Save changes</Button>
+            <Button type="submit">{editing ? "Save changes" : "Add client"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

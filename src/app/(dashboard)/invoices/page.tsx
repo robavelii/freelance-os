@@ -9,6 +9,7 @@ import { ExportCSVButton } from "@/components/export-csv-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { getUserSettings } from "@/lib/settings";
 import { sumByCurrency } from "@/lib/analytics";
@@ -52,7 +53,7 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
         <div className="flex flex-wrap items-center gap-2">
           <ExportCSVButton endpoint="invoices" />
           <InvoiceStatusFilter />
-          <InvoiceDialog clients={clients} paymentTermsDays={settings.paymentTermsDays} />
+          <InvoiceDialog clients={clients} paymentTermsDays={settings.paymentTermsDays} currency={settings.currency} />
         </div>
       </div>
 
@@ -91,7 +92,9 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
             <CardHeader>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <CardTitle>{invoice.invoiceNumber}</CardTitle>
+                  <CardTitle>
+                    <Link href={`/invoices/${invoice.id}`} className="hover:underline">{invoice.invoiceNumber}</Link>
+                  </CardTitle>
                   <CardDescription>{invoice.client.name}</CardDescription>
                 </div>
                 <Badge className={`w-fit ${statusColors[status]}`}>

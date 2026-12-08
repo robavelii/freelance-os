@@ -53,32 +53,33 @@ export async function getInvoices(statusFilter?: InvoiceStatus | "ALL") {
 export async function getInvoice(id: string) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
+  if (!idSchema.safeParse(id).success) return null;
 
   return await prisma.invoice.findUnique({
     where: { id, userId },
     include: {
       client: true,
-      items: true,
+      // Insertion order: item ids are cuids, which sort by creation time.
+      items: { orderBy: { id: "asc" } },
     },
   });
 }
 
-export async function createInvoice(prevState: any, formData: FormData) {
-  const { userId } = await auth();
-  if (!userId) return { message: "Unauthorized" };
+/**
+ * Reads and checks the invoice form (create and edit share it): the client
+ * must be the user's, amounts are computed with Decimal.
+ */
+async function parseInvoiceForm(userId: string, formData: FormData) {
+  const data: Record<string, unknown> = {};
+  const rawItems: Record<string, FormDataEntryValue>[] = [];
 
-  // Parse the form data
-  const data: any = {};
-  const rawItems: any[] = [];
-  
   formData.forEach((value, key) => {
     if (key.startsWith("items[")) {
       const match = key.match(/^items\[(\d{1,3})\]\.(description|quantity|price)$/);
       if (match) {
         const index = parseInt(match[1]);
-        const field = match[2];
-        if (!rawItems[index]) rawItems[index] = {};
-        rawItems[index][field] = value;
+        rawItems[index] ??= {};
+        rawItems[index][match[2]] = value;
       }
     } else {
       data[key] = value;
@@ -89,18 +90,16 @@ export async function createInvoice(prevState: any, formData: FormData) {
   data.items = rawItems.filter(Boolean);
 
   const parsed = invoiceSchema.safeParse(data);
-
   if (!parsed.success) {
-    return { message: "Invalid data", errors: parsed.error.flatten().fieldErrors };
+    return { error: { message: "Invalid data", errors: parsed.error.flatten().fieldErrors } } as const;
   }
 
-  // Verify client belongs to user
   const client = await prisma.client.findUnique({
     where: { id: parsed.data.clientId, userId },
+    select: { id: true },
   });
-
   if (!client) {
-    return { message: "Invalid client" };
+    return { error: { message: "Invalid client" } } as const;
   }
 
   // Decimal arithmetic, not floats: 0.1 * 3 must be 0.30, not 0.30000000000000004.
@@ -116,8 +115,19 @@ export async function createInvoice(prevState: any, formData: FormData) {
   });
   const totalAmount = items.reduce((sum, item) => sum.plus(item.amount), new Prisma.Decimal(0));
   if (totalAmount.greaterThan(1_000_000_000)) {
-    return { message: "Invoice total is too large" };
+    return { error: { message: "Invoice total is too large" } } as const;
   }
+
+  return { data: { clientId: client.id, dueDate: parsed.data.dueDate, items, totalAmount } } as const;
+}
+
+export async function createInvoice(prevState: unknown, formData: FormData) {
+  const { userId } = await auth();
+  if (!userId) return { message: "Unauthorized" };
+
+  const form = await parseInvoiceForm(userId, formData);
+  if (form.error) return form.error;
+  const { clientId, dueDate, items, totalAmount } = form.data;
 
   try {
     // Get user settings for invoice prefix and currency
@@ -131,10 +141,10 @@ export async function createInvoice(prevState: any, formData: FormData) {
         await prisma.invoice.create({
           data: {
             userId,
-            clientId: parsed.data.clientId,
+            clientId,
             invoiceNumber,
             status: "DRAFT",
-            dueDate: parsed.data.dueDate,
+            dueDate,
             totalAmount,
             currency: settings.currency,
             items: { create: items },
@@ -231,29 +241,56 @@ export async function updateInvoiceStatus(
   }
 }
 
+/**
+ * Replaces a draft's client, due date and items. Only drafts: once sent, the
+ * client has seen it, so it is voided and reissued instead.
+ */
+export async function updateInvoice(id: string, formData: FormData) {
+  const { userId } = await auth();
+  if (!userId) return { message: "Unauthorized" };
+  if (!idSchema.safeParse(id).success) return { message: "Invoice not found" };
+
+  const form = await parseInvoiceForm(userId, formData);
+  if (form.error) return form.error;
+  const { clientId, dueDate, items, totalAmount } = form.data;
+
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      // Conditional on DRAFT inside the transaction, so a send meanwhile wins.
+      const { count } = await tx.invoice.updateMany({
+        where: { id, userId, status: "DRAFT" },
+        data: { clientId, dueDate, totalAmount },
+      });
+      if (count === 0) return false;
+      await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
+      await tx.invoiceItem.createMany({ data: items.map((item) => ({ ...item, invoiceId: id })) });
+      return true;
+    });
+    if (!updated) {
+      return { message: "Only draft invoices can be edited. Void this one and create a new invoice instead." };
+    }
+  } catch (e) {
+    console.error(e);
+    return { message: "Failed to update invoice" };
+  }
+
+  revalidatePath("/invoices");
+  revalidatePath(`/invoices/${id}`);
+  return { message: "Invoice updated", success: true };
+}
+
+/** Deletes a draft. Sent invoices are records: void them instead. */
 export async function deleteInvoice(id: string) {
   const { userId } = await auth();
   if (!userId) return { message: "Unauthorized" };
   if (!idSchema.safeParse(id).success) return { message: "Invoice not found" };
 
-  // Verify invoice belongs to user
-  const invoice = await prisma.invoice.findUnique({
-    where: { id, userId },
-  });
-
-  if (!invoice) {
-    return { message: "Invoice not found" };
+  const { count } = await prisma.invoice.deleteMany({ where: { id, userId, status: "DRAFT" } });
+  if (count === 0) {
+    return { message: "Only draft invoices can be deleted. Void a sent invoice instead." };
   }
-
-  try {
-    await prisma.invoice.delete({
-      where: { id },
-    });
-    revalidatePath("/invoices");
-    return { message: "Invoice deleted", success: true };
-  } catch (e) {
-    return { message: "Failed to delete invoice" };
-  }
+  revalidatePath("/invoices");
+  return { message: "Invoice deleted", success: true };
 }
 
 /**
