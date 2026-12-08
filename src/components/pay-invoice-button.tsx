@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { CreditCard, Loader2 } from "lucide-react";
 
 interface PayInvoiceButtonProps {
-  invoiceId: string;
+  publicToken: string;
 }
 
 /**
@@ -13,7 +13,7 @@ interface PayInvoiceButtonProps {
  * 
  * Redirects to Stripe Checkout for invoice payment.
  */
-export function PayInvoiceButton({ invoiceId }: PayInvoiceButtonProps) {
+export function PayInvoiceButton({ publicToken }: PayInvoiceButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +22,7 @@ export function PayInvoiceButton({ invoiceId }: PayInvoiceButtonProps) {
     setError(null);
 
     try {
-      const response = await fetch(`/api/invoices/${invoiceId}/checkout`, {
+      const response = await fetch(`/api/invoice/${encodeURIComponent(publicToken)}/checkout`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
