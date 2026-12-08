@@ -80,12 +80,12 @@ export function ClientDialog({ client }: ClientDialogProps) {
           <div className="grid gap-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" {...register("name")} />
-            {errors.name && <span className="text-red-500 text-sm">{errors.name.message}</span>}
+            {errors.name && <span role="alert" className="text-sm text-destructive">{errors.name.message}</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="email">Email</Label>
             <Input id="email" {...register("email")} />
-            {errors.email && <span className="text-red-500 text-sm">{errors.email.message}</span>}
+            {errors.email && <span role="alert" className="text-sm text-destructive">{errors.email.message}</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="company">Company</Label>

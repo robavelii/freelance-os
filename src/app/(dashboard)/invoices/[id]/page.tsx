@@ -11,9 +11,9 @@ import { DownloadPDFButton } from "@/components/download-pdf-button";
 import { InvoiceDialog } from "@/components/invoice-dialog";
 import { MarkPaidButton } from "@/components/mark-paid-button";
 import { SendInvoiceDialog } from "@/components/send-invoice-dialog";
-import { Badge } from "@/components/ui/badge";
+import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { effectiveStatus, formatDueDate } from "@/lib/invoice-status";
 import { formatMoney } from "@/lib/money";
 import { getUserSettings } from "@/lib/settings";
@@ -38,14 +38,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   return (
     <div className="flex flex-col gap-6 max-w-4xl">
       <Link href="/invoices" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 w-fit">
-        <ArrowLeft className="h-4 w-4" /> Invoices
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Invoices
       </Link>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight">{invoice.invoiceNumber}</h1>
-            <Badge variant={status === "OVERDUE" ? "destructive" : "secondary"}>{status}</Badge>
+            <h1 className="text-2xl">{invoice.invoiceNumber}</h1>
+            <InvoiceStatusBadge status={status} />
           </div>
           <p className="text-muted-foreground mt-1">
             <Link href={`/clients/${invoice.client.id}`} className="hover:underline">{invoice.client.name}</Link>
@@ -58,7 +58,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             </p>
           )}
         </div>
-        <p className="text-3xl font-bold">{money(invoice.totalAmount)}</p>
+        <p className="fig text-3xl">{money(invoice.totalAmount)}</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -91,7 +91,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         {!isDraft && invoice.status !== "VOID" && <CopyLinkButton url={getAbsoluteUrl(`/invoice/${invoice.publicToken}`)} />}
         {!isFinal && !isDraft && (
           <ConfirmAction
-            trigger={<Button variant="outline" size="sm"><Ban className="mr-2 h-4 w-4" /> Void</Button>}
+            trigger={<Button variant="outline" size="sm"><Ban aria-hidden="true" className="mr-2 h-4 w-4" /> Void</Button>}
             title={`Void ${invoice.invoiceNumber}?`}
             description={
               <p>
@@ -106,7 +106,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         )}
         {isDraft && (
           <ConfirmAction
-            trigger={<Button variant="outline" size="sm"><Trash2 className="mr-2 h-4 w-4" /> Delete draft</Button>}
+            trigger={<Button variant="outline" size="sm"><Trash2 aria-hidden="true" className="mr-2 h-4 w-4" /> Delete draft</Button>}
             title={`Delete ${invoice.invoiceNumber}?`}
             description={<p>The draft was never sent, so nothing is kept. This can&apos;t be undone.</p>}
             confirmLabel="Delete draft"
@@ -117,39 +117,35 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Items</CardTitle>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-muted-foreground">
-                <th className="pb-2 font-medium">Description</th>
-                <th className="pb-2 font-medium text-right">Qty</th>
-                <th className="pb-2 font-medium text-right">Price</th>
-                <th className="pb-2 font-medium text-right">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoice.items.map((item) => (
-                <tr key={item.id} className="border-b">
-                  <td className="py-2">{item.description}</td>
-                  <td className="py-2 text-right">{item.quantity.toString()}</td>
-                  <td className="py-2 text-right">{money(item.price)}</td>
-                  <td className="py-2 text-right">{money(item.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={3} className="pt-3 text-right font-semibold">Total</td>
-                <td className="pt-3 text-right font-bold">{money(invoice.totalAmount)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </CardContent>
-      </Card>
+      <section className="flex flex-col gap-2" aria-labelledby="items-heading">
+        <h2 id="items-heading" className="px-1 text-[length:var(--text-md)] tracking-normal">Items</h2>
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>Description</TableHead>
+              <TableHead className="text-right">Qty</TableHead>
+              <TableHead className="text-right">Price</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {invoice.items.map((item) => (
+              <TableRow key={item.id}>
+                <TableCell>{item.description}</TableCell>
+                <TableCell className="fig text-right">{item.quantity.toString()}</TableCell>
+                <TableCell className="fig whitespace-nowrap text-right">{money(item.price)}</TableCell>
+                <TableCell className="fig whitespace-nowrap text-right">{money(item.amount)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={3} className="text-right font-semibold">Total</TableCell>
+              <TableCell className="fig whitespace-nowrap text-right font-semibold">{money(invoice.totalAmount)}</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </section>
     </div>
   );
 }

@@ -114,8 +114,8 @@ export function EditProjectDialog({ project, clients }: EditProjectDialogProps) 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon">
-          <Pencil className="h-4 w-4" />
+        <Button variant="ghost" size="icon" aria-label={`Edit project: ${project.name}`}>
+          <Pencil aria-hidden="true" className="h-4 w-4" />
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
@@ -127,7 +127,7 @@ export function EditProjectDialog({ project, clients }: EditProjectDialogProps) 
           <div className="grid gap-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" {...register("name")} />
-            {errors.name && <span className="text-red-500 text-sm">{errors.name.message}</span>}
+            {errors.name && <span role="alert" className="text-sm text-destructive">{errors.name.message}</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="client">Client</Label>
@@ -143,7 +143,7 @@ export function EditProjectDialog({ project, clients }: EditProjectDialogProps) 
                 ))}
               </SelectContent>
             </Select>
-            {errors.clientId && <span className="text-red-500 text-sm">{errors.clientId.message}</span>}
+            {errors.clientId && <span role="alert" className="text-sm text-destructive">{errors.clientId.message}</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="hourlyRate">Hourly Rate (Optional)</Label>

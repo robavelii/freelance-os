@@ -33,3 +33,25 @@ export function InvoiceStatusBadge({ status, className }: { status: string; clas
     </span>
   )
 }
+
+const PROJECT_LABELS: Record<string, string> = { ACTIVE: "Active", COMPLETED: "Completed", ARCHIVED: "Archived" }
+const PROJECT_TONES: Record<string, string> = {
+  ACTIVE: "border-ink-3 text-foreground",
+  COMPLETED: "border-paid text-paid",
+  ARCHIVED: "border-border text-muted-foreground",
+}
+
+/** A project status as a word with a colour; completed is the settled state and takes the coral ink. */
+export function ProjectStatusBadge({ status, className }: { status: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center rounded-[var(--radius-input)] border px-2 text-xs font-medium",
+        PROJECT_TONES[status] ?? "border-border text-foreground",
+        className
+      )}
+    >
+      {PROJECT_LABELS[status] ?? status}
+    </span>
+  )
+}

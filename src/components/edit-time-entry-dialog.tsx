@@ -139,8 +139,8 @@ export function EditTimeEntryDialog({ entry, projects }: EditTimeEntryDialogProp
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8">
-          <Pencil className="h-4 w-4" />
+        <Button variant="ghost" size="icon" aria-label={`Edit time entry${entry.description ? `: ${entry.description}` : ""}`}>
+          <Pencil aria-hidden="true" className="h-4 w-4" />
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
@@ -166,7 +166,7 @@ export function EditTimeEntryDialog({ entry, projects }: EditTimeEntryDialogProp
                 ))}
               </SelectContent>
             </Select>
-            {errors.projectId && <span className="text-red-500 text-sm">{errors.projectId.message}</span>}
+            {errors.projectId && <span role="alert" className="text-sm text-destructive">{errors.projectId.message}</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="description">Description</Label>
@@ -175,18 +175,18 @@ export function EditTimeEntryDialog({ entry, projects }: EditTimeEntryDialogProp
           <div className="grid gap-2">
             <Label htmlFor="date">Date</Label>
             <Input id="date" type="date" {...register("date")} />
-            {errors.date && <span className="text-red-500 text-sm">{errors.date.message}</span>}
+            {errors.date && <span role="alert" className="text-sm text-destructive">{errors.date.message}</span>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="startTime">Start Time</Label>
               <Input id="startTime" type="time" {...register("startTime")} />
-              {errors.startTime && <span className="text-red-500 text-sm">{errors.startTime.message}</span>}
+              {errors.startTime && <span role="alert" className="text-sm text-destructive">{errors.startTime.message}</span>}
             </div>
             <div className="grid gap-2">
               <Label htmlFor="endTime">End Time</Label>
               <Input id="endTime" type="time" {...register("endTime")} />
-              {errors.endTime && <span className="text-red-500 text-sm">{errors.endTime.message}</span>}
+              {errors.endTime && <span role="alert" className="text-sm text-destructive">{errors.endTime.message}</span>}
             </div>
           </div>
           {calculatedDuration && (

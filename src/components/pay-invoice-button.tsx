@@ -58,7 +58,7 @@ export function PayInvoiceButton({ publicToken }: PayInvoiceButtonProps) {
       >
         {isLoading ? (
           <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />
             Processing...
           </>
         ) : (
@@ -69,7 +69,7 @@ export function PayInvoiceButton({ publicToken }: PayInvoiceButtonProps) {
         )}
       </Button>
       {error && (
-        <p className="text-sm text-red-600 dark:text-red-400 text-center">
+        <p className="text-sm text-destructive text-center">
           {error}
         </p>
       )}
