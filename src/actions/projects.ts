@@ -36,7 +36,7 @@ export async function getProjects() {
   }));
 }
 
-export async function createProject(prevState: any, formData: FormData) {
+export async function createProject(prevState: unknown, formData: FormData) {
   const { userId } = await auth();
   if (!userId) return { message: "Unauthorized" };
 

@@ -29,7 +29,7 @@ export async function getClients() {
   });
 }
 
-export async function createClient(prevState: any, formData: FormData) {
+export async function createClient(prevState: unknown, formData: FormData) {
   const { userId } = await auth();
   if (!userId) return { message: "Unauthorized" };
 
