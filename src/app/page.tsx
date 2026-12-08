@@ -176,7 +176,7 @@ export default function Home() {
               <FeatureCard
                 icon={<Clock className="h-6 w-6 text-primary" />}
                 title="Time Tracking"
-                description="Track hours per project with a timer, or enter them afterwards. Turn tracked time into invoice lines."
+                description="Track hours per project with a timer that keeps running across reloads and devices, or enter them afterwards."
               />
               <FeatureCard
                 icon={<FileText className="h-6 w-6 text-primary" />}
