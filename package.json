@@ -17,7 +17,6 @@
   },
   "dependencies": {
     "@clerk/nextjs": "^6.39.11",
-    "@google/generative-ai": "^0.24.1",
     "@hookform/resolvers": "^5.2.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",

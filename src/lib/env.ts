@@ -23,13 +23,10 @@ const schema = z.object({
   STRIPE_SECRET_KEY: z.preprocess(blank, z.string().regex(/^(sk|rk)_/).optional()),
   STRIPE_WEBHOOK_SECRET: z.preprocess(blank, z.string().startsWith("whsec_").optional()),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.preprocess(blank, z.string().startsWith("pk_").optional()),
-  STRIPE_PRICE_PRO: optional,
-  STRIPE_PRICE_AGENCY: optional,
 
   RESEND_API_KEY: z.preprocess(blank, z.string().startsWith("re_").optional()),
   RESEND_FROM_EMAIL: optional,
 
-  GEMINI_API_KEY: optional,
 
   /** Verifies Clerk's user webhooks (/api/webhooks/clerk). Without it users are still created on their first save. */
   CLERK_WEBHOOK_SIGNING_SECRET: z.preprocess(blank, z.string().startsWith("whsec_").optional()),
@@ -62,7 +59,6 @@ export function features(env: Env = getEnv()) {
   return {
     stripe: Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY),
     email: Boolean(env.RESEND_API_KEY),
-    ai: Boolean(env.GEMINI_API_KEY),
   };
 }
 

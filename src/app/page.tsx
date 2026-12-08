@@ -30,9 +30,6 @@ export default function Home() {
             <Link href="#features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
               Features
             </Link>
-            <Link href="/pricing" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-              Pricing
-            </Link>
           </nav>
           <div className="flex items-center gap-3">
             <Link href="/dashboard">
@@ -67,12 +64,12 @@ export default function Home() {
             <div className="mt-10 flex flex-col sm:flex-row justify-center gap-4 items-center">
               <Link href="/dashboard">
                 <Button size="lg" className="h-12 px-8 text-lg shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
-                  Start for Free
+                  Start Free
                 </Button>
               </Link>
-              <Link href="/pricing">
+              <Link href="#features">
                 <Button size="lg" variant="outline" className="h-12 px-8 text-lg glass hover:bg-primary/5">
-                  View Pricing
+                  See Features
                 </Button>
               </Link>
             </div>
@@ -179,7 +176,7 @@ export default function Home() {
               <FeatureCard
                 icon={<Clock className="h-6 w-6 text-primary" />}
                 title="Time Tracking"
-                description="Track billable hours with a persistent timer that works offline. Automatically saves to localStorage and syncs when you're back online."
+                description="Track hours per project with a timer, or enter them afterwards. Turn tracked time into invoice lines."
               />
               <FeatureCard
                 icon={<FileText className="h-6 w-6 text-primary" />}
@@ -192,52 +189,33 @@ export default function Home() {
                 description="Organize clients and projects in one place. Track project details, time entries, and invoices per client."
               />
               <FeatureCard
-                icon={<Briefcase className="h-6 w-6 text-primary" />}
-                title="AI-Powered Insights"
-                description="Get intelligent business insights powered by Google Gemini AI. Analyze revenue trends, client behavior, and optimization opportunities."
-              />
-              <FeatureCard
                 icon={<BarChart3 className="h-6 w-6 text-primary" />}
                 title="Dashboard Analytics"
-                description="Real-time overview of your business metrics. Track total clients, active projects, hours worked, and outstanding payments."
+                description="See what you've been paid each month, what's outstanding and what's overdue, per currency."
               />
               <FeatureCard
                 icon={<Receipt className="h-6 w-6 text-primary" />}
                 title="Expense Tracking"
-                description="Record and categorize business expenses. Keep track of costs to understand your true profit margins."
+                description="Record business expenses with their receipts, and export them to CSV for your accountant."
               />
             </div>
           </div>
         </section>
 
-        {/* Social Proof / Trust */}
-        {/* <section className="py-24 bg-muted/30 border-y border-white/5">
-          <div className="container mx-auto px-4 text-center">
-            <h3 className="text-lg font-semibold text-muted-foreground mb-8">Trusted by 10,000+ Freelancers</h3>
-            <div className="grid grid-cols-2 gap-8 md:grid-cols-4 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
-               Placeholders for logos 
-              <div className="flex items-center justify-center text-xl font-bold">Acme Corp</div>
-              <div className="flex items-center justify-center text-xl font-bold">Global Tech</div>
-              <div className="flex items-center justify-center text-xl font-bold">Design Studio</div>
-              <div className="flex items-center justify-center text-xl font-bold">Indie Makers</div>
-            </div>
-          </div>
-        </section> */}
-
         {/* CTA Section */}
         <section className="py-24 relative overflow-hidden">
           <div className="absolute inset-0 -z-10 bg-primary/5" />
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-4xl font-bold tracking-tight mb-6">Ready to upgrade your workflow?</h2>
+            <h2 className="text-4xl font-bold tracking-tight mb-6">Ready to get paid on time?</h2>
             <p className="mx-auto max-w-xl text-lg text-muted-foreground mb-10">
-              Join the community of high-performing freelancers who trust FreelanceOS.
+              Sign in, add your first client and send an invoice in a few minutes.
             </p>
             <Link href="/dashboard">
               <Button size="lg" className="h-14 rounded-full px-10 text-lg shadow-2xl shadow-primary/30 transition-transform hover:scale-105">
                 Get Started Now
               </Button>
             </Link>
-            <p className="mt-4 text-sm text-muted-foreground">No credit card required • 14-day free trial</p>
+            <p className="mt-4 text-sm text-muted-foreground">Free to use. No credit card.</p>
           </div>
         </section>
       </main>
@@ -245,7 +223,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t py-16 bg-muted/20">
         <div className="container mx-auto px-4">
-          <div className="grid gap-12 md:grid-cols-4">
+          <div className="grid gap-12 md:grid-cols-2">
             <div className="md:col-span-1">
               <div className="flex items-center gap-2 mb-4">
                 <FileText className="h-6 w-6 text-primary" />
@@ -260,27 +238,10 @@ export default function Home() {
               <h4 className="font-semibold mb-4 text-foreground">Product</h4>
               <ul className="space-y-3 text-sm">
                 <li><Link href="#features" className="text-muted-foreground hover:text-primary transition-colors">Features</Link></li>
-                <li><Link href="/pricing" className="text-muted-foreground hover:text-primary transition-colors">Pricing</Link></li>
                 <li><Link href="/dashboard" className="text-muted-foreground hover:text-primary transition-colors">Dashboard</Link></li>
               </ul>
             </div>
             
-            <div>
-              <h4 className="font-semibold mb-4 text-foreground">Resources</h4>
-              <ul className="space-y-3 text-sm">
-                <li><Link href="#" className="text-muted-foreground hover:text-primary transition-colors">Documentation</Link></li>
-                <li><Link href="#" className="text-muted-foreground hover:text-primary transition-colors">API</Link></li>
-                <li><Link href="#" className="text-muted-foreground hover:text-primary transition-colors">Community</Link></li>
-              </ul>
-            </div>
-            
-            <div>
-              <h4 className="font-semibold mb-4 text-foreground">Legal</h4>
-              <ul className="space-y-3 text-sm">
-                <li><Link href="#" className="text-muted-foreground hover:text-primary transition-colors">Privacy Policy</Link></li>
-                <li><Link href="#" className="text-muted-foreground hover:text-primary transition-colors">Terms of Service</Link></li>
-              </ul>
-            </div>
           </div>
           
           <div className="mt-12 pt-8 border-t border-border/50 flex flex-col md:flex-row justify-between items-center gap-4">
