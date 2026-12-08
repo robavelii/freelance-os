@@ -43,7 +43,7 @@ export interface UserInfo {
   businessName: string | null;
   businessAddress: string | null;
   logoUrl: string | null;
-  email: string;
+  email: string | null;
 }
 
 export interface InvoicePDFProps {
@@ -300,7 +300,7 @@ export function InvoicePDF({ invoice, user }: InvoicePDFProps) {
                 ))}
               </Text>
             )}
-            <Text style={styles.businessAddress}>{user.email}</Text>
+            {user.email && <Text style={styles.businessAddress}>{user.email}</Text>}
           </View>
         </View>
 

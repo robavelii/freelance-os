@@ -31,6 +31,11 @@ const schema = z.object({
 
   GEMINI_API_KEY: optional,
 
+  /** Verifies Clerk's user webhooks (/api/webhooks/clerk). Without it users are still created on their first save. */
+  CLERK_WEBHOOK_SIGNING_SECRET: z.preprocess(blank, z.string().startsWith("whsec_").optional()),
+  /** Pool size per serverless instance; see src/lib/prisma.ts. */
+  DATABASE_POOL_MAX: z.preprocess(blank, z.coerce.number().int().min(1).max(50).optional()),
+
   /** Vercel sends it to /api/cron/overdue; without it the nightly overdue job is refused. */
   CRON_SECRET: z.preprocess(blank, z.string().min(16, "use at least 16 characters").optional()),
 });
@@ -71,6 +76,9 @@ export function checkEnvAtBoot() {
   }
   if (on.email && !env.RESEND_FROM_EMAIL) {
     console.warn("FreelanceOS: RESEND_FROM_EMAIL is not set; Resend's test sender only delivers to your own address.");
+  }
+  if (process.env.NODE_ENV === "production" && !env.CLERK_WEBHOOK_SIGNING_SECRET) {
+    console.warn("FreelanceOS: CLERK_WEBHOOK_SIGNING_SECRET is not set; Clerk profile changes and account deletions won't reach the database.");
   }
   if (process.env.NODE_ENV === "production" && !env.CRON_SECRET) {
     console.warn("FreelanceOS: CRON_SECRET is not set; the nightly job that marks invoices overdue will be refused.");

@@ -1,6 +1,7 @@
 "use server";
 
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { ensureUser } from "@/lib/users";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -26,46 +27,15 @@ const settingsSchema = z.object({
 export type SettingsInput = z.input<typeof settingsSchema>;
 
 /**
- * Ensures the user exists in the database, creating them if necessary
- */
-async function ensureUser(clerkUserId: string): Promise<string> {
-  // Check if user exists
-  let user = await prisma.user.findUnique({
-    where: { id: clerkUserId },
-    select: { id: true },
-  });
-
-  if (!user) {
-    // Get user info from Clerk
-    const clerkUser = await currentUser();
-    
-    // Create user in database
-    user = await prisma.user.create({
-      data: {
-        id: clerkUserId,
-        email: clerkUser?.emailAddresses[0]?.emailAddress || "",
-        name: clerkUser?.firstName 
-          ? `${clerkUser.firstName} ${clerkUser.lastName || ""}`.trim()
-          : null,
-      },
-      select: { id: true },
-    });
-  }
-
-  return user.id;
-}
-
-/**
  * Gets the current user's settings
  */
 export async function getSettings(): Promise<UserSettings> {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
-  const dbUserId = await ensureUser(userId);
-
+  // Read only: a user without a row yet sees the defaults below.
   const user = await prisma.user.findUnique({
-    where: { id: dbUserId },
+    where: { id: userId },
     select: {
       businessName: true,
       businessAddress: true,
@@ -114,7 +84,8 @@ export async function updateSettings(
     return { success: false, message: parsed.error.issues[0]?.message ?? "Invalid settings data" };
   }
 
-  const dbUserId = await ensureUser(userId);
+  await ensureUser(userId);
+  const dbUserId = userId;
 
   if (parsed.data.logoUrl) {
     const current = await prisma.user.findUnique({ where: { id: dbUserId }, select: { logoUrl: true } });
