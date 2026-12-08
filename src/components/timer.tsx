@@ -1,169 +1,187 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
+import { Loader2, Play, Square, X } from "lucide-react"
+import { toast } from "sonner"
+
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
-import { Play, Square } from "lucide-react"
-import { createTimeEntry } from "@/actions/time-entries"
-import { toast } from "sonner"
-import { format } from "date-fns"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { discardTimer, startTimer, stopTimer, updateTimer, type RunningTimer } from "@/actions/time-entries"
+import { formatDuration } from "@/lib/invoice-status"
 
 interface TimerProps {
-    projects: { id: string; name: string; client: { name: string } }[]
+  projects: { id: string; name: string; client: { name: string } }[]
+  /** The timer running on the server when the page rendered, if any. */
+  running: RunningTimer | null
+  /** The server's clock at render, to correct for a browser clock that is off. */
+  serverNow: number
 }
 
-const DEFAULT_TITLE = "FreelanceOS"
+const TITLE = "FreelanceOS"
+/** Keys the browser-only timer used before the timer moved to the server. */
+const LEGACY_KEYS = ["timerStartTime", "timerProject", "timerDescription"] as const
 
-export function Timer({ projects }: TimerProps) {
-    const [isRunning, setIsRunning] = useState(false)
-    const [elapsed, setElapsed] = useState(0)
-    const [startTime, setStartTime] = useState<number | null>(null)
-    const [selectedProject, setSelectedProject] = useState<string>("")
-    const [description, setDescription] = useState("")
-    const intervalRef = useRef<NodeJS.Timeout | null>(null)
-    const originalTitleRef = useRef<string>(DEFAULT_TITLE)
+/**
+ * The timer runs on the server (a time entry with no end time), so it
+ * survives a reload and shows on every device. This only displays it.
+ */
+export function Timer({ projects, running, serverNow }: TimerProps) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
+  const [timer, setTimer] = useState<RunningTimer | null>(running)
+  const [projectId, setProjectId] = useState(running?.projectId ?? "")
+  const [description, setDescription] = useState(running?.description ?? "")
+  const [skew] = useState(() => serverNow - Date.now())
+  const [now, setNow] = useState(() => Date.now() + skew)
+  const migrated = useRef(false)
 
-    // Store original title on mount
-    useEffect(() => {
-        originalTitleRef.current = document.title || DEFAULT_TITLE
-        return () => {
-            // Reset title on unmount
-            document.title = originalTitleRef.current
-        }
-    }, [])
+  const elapsed = timer ? Math.max(0, Math.floor((now - new Date(timer.startTime).getTime()) / 1000)) : 0
 
-    useEffect(() => {
-        // Load state from localStorage
-        const storedStart = localStorage.getItem("timerStartTime")
-        const storedProject = localStorage.getItem("timerProject")
-        const storedDesc = localStorage.getItem("timerDescription")
-
-        if (storedStart) {
-            const start = parseInt(storedStart)
-            setStartTime(start)
-            setIsRunning(true)
-            setElapsed(Math.floor((Date.now() - start) / 1000))
-            if (storedProject) setSelectedProject(storedProject)
-            if (storedDesc) setDescription(storedDesc)
-        }
-    }, [])
-
-    useEffect(() => {
-        if (isRunning && startTime) {
-            intervalRef.current = setInterval(() => {
-                setElapsed(Math.floor((Date.now() - startTime) / 1000))
-            }, 1000)
-        } else {
-            if (intervalRef.current) clearInterval(intervalRef.current)
-        }
-        return () => {
-            if (intervalRef.current) clearInterval(intervalRef.current)
-        }
-    }, [isRunning, startTime])
-
-    // Update browser tab title with elapsed time while timer is running
-    useEffect(() => {
-        if (isRunning) {
-            document.title = `⏱ ${formatTime(elapsed)} - ${DEFAULT_TITLE}`
-        } else {
-            document.title = originalTitleRef.current
-        }
-    }, [isRunning, elapsed])
-
-    const formatTime = (seconds: number) => {
-        const h = Math.floor(seconds / 3600)
-        const m = Math.floor((seconds % 3600) / 60)
-        const s = seconds % 60
-        return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`
+  // Tick while running, and show the time in the tab title.
+  useEffect(() => {
+    if (!timer) {
+      document.title = TITLE
+      return
     }
+    const tick = () => setNow(Date.now() + skew)
+    const interval = setInterval(tick, 1000)
+    return () => clearInterval(interval)
+  }, [timer, skew])
 
-    const handleStart = () => {
-        if (!selectedProject) {
-            toast.error("Please select a project first")
-            return
-        }
-        const now = Date.now()
-        setStartTime(now)
-        setIsRunning(true)
-        localStorage.setItem("timerStartTime", now.toString())
-        localStorage.setItem("timerProject", selectedProject)
-        localStorage.setItem("timerDescription", description)
+  useEffect(() => {
+    document.title = timer ? `⏱ ${formatDuration(elapsed)} - ${TITLE}` : TITLE
+  }, [timer, elapsed])
+
+  useEffect(() => () => { document.title = TITLE }, [])
+
+  // A timer the old browser-only version left running: carry it over once.
+  useEffect(() => {
+    if (migrated.current) return
+    migrated.current = true
+    const start = Number(localStorage.getItem("timerStartTime"))
+    const legacyProject = localStorage.getItem("timerProject")
+    const legacyDescription = localStorage.getItem("timerDescription") ?? ""
+    LEGACY_KEYS.forEach((key) => localStorage.removeItem(key))
+    if (running || !start || !legacyProject) return
+    startTimer({ projectId: legacyProject, description: legacyDescription, startedAt: new Date(start) }).then((result) => {
+      if (result.success) {
+        toast.success("Your running timer now lives on the server, so it shows on all your devices.")
+        router.refresh()
+      }
+    })
+  }, [running, router])
+
+  const handleStart = () => {
+    if (!projectId) {
+      toast.error("Pick a project first")
+      return
     }
+    startTransition(async () => {
+      const result = await startTimer({ projectId, description })
+      if (result.success && result.timer) {
+        setTimer(result.timer)
+        setNow(Date.now() + skew)
+      } else {
+        toast.error(result.message)
+        router.refresh()
+      }
+    })
+  }
 
-    const handleStop = async () => {
-        if (!startTime) return
+  const finish = (action: (id: string) => Promise<{ success?: boolean; message?: string }>) => {
+    if (!timer) return
+    startTransition(async () => {
+      const result = await action(timer.id)
+      if (result.success) {
+        toast.success(result.message)
+        setTimer(null)
+        setDescription("")
+      } else {
+        // Stopped elsewhere (another tab or device): show what the server has.
+        toast.error(result.message)
+        setTimer(null)
+      }
+      router.refresh()
+    })
+  }
 
-        const endTime = new Date()
-        const result = await createTimeEntry({
-            projectId: selectedProject,
-            description,
-            startTime: new Date(startTime),
-            endTime
-        })
+  /** While running, a change of project or description is saved to the running entry. */
+  const save = (next: { projectId: string; description: string }) => {
+    if (!timer) return
+    updateTimer(timer.id, next).then((result) => {
+      if (!result.success) {
+        toast.error(result.message)
+        router.refresh()
+      }
+    })
+  }
 
-        if (result.success) {
-            toast.success("Time entry saved")
-            setIsRunning(false)
-            setStartTime(null)
-            setElapsed(0)
-            setDescription("")
-            localStorage.removeItem("timerStartTime")
-            localStorage.removeItem("timerProject")
-            localStorage.removeItem("timerDescription")
-        } else {
-            toast.error("Failed to save time entry")
-        }
-    }
-
-    return (
-        <Card className="w-full">
-            <CardHeader>
-                <CardTitle>Time Tracker</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="flex flex-col md:flex-row gap-4 items-center">
-                    <div className="flex-1 w-full">
-                        <Input 
-                            placeholder="What are you working on?" 
-                            value={description}
-                            onChange={(e) => {
-                                setDescription(e.target.value)
-                                if (isRunning) localStorage.setItem("timerDescription", e.target.value)
-                            }}
-                        />
-                    </div>
-                    <div className="w-full md:w-[200px]">
-                        <Select 
-                            value={selectedProject} 
-                            onValueChange={(val) => {
-                                setSelectedProject(val)
-                                if (isRunning) localStorage.setItem("timerProject", val)
-                            }}
-                        >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select Project" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {projects.map(p => (
-                                    <SelectItem key={p.id} value={p.id}>{p.name} ({p.client.name})</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    <div className="text-2xl font-mono font-bold min-w-[100px] text-center">
-                        {formatTime(elapsed)}
-                    </div>
-                    <Button 
-                        size="icon" 
-                        variant={isRunning ? "destructive" : "default"}
-                        onClick={isRunning ? handleStop : handleStart}
-                    >
-                        {isRunning ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                    </Button>
-                </div>
-            </CardContent>
-        </Card>
-    )
+  return (
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle>Time Tracker</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-col md:flex-row gap-4 items-center">
+          <div className="flex-1 w-full">
+            <Input
+              placeholder="What are you working on?"
+              aria-label="What are you working on?"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              onBlur={() => {
+                if (timer && description !== timer.description) {
+                  setTimer({ ...timer, description })
+                  save({ projectId, description })
+                }
+              }}
+            />
+          </div>
+          <div className="w-full md:w-[220px]">
+            <Select
+              value={projectId}
+              onValueChange={(value) => {
+                setProjectId(value)
+                if (timer) {
+                  setTimer({ ...timer, projectId: value })
+                  save({ projectId: value, description })
+                }
+              }}
+            >
+              <SelectTrigger aria-label="Project">
+                <SelectValue placeholder="Select Project" />
+              </SelectTrigger>
+              <SelectContent>
+                {projects.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>{p.name} ({p.client.name})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="text-2xl font-mono font-bold min-w-[110px] text-center" aria-live="off">
+            {formatDuration(elapsed)}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="icon"
+              variant={timer ? "destructive" : "default"}
+              onClick={timer ? () => finish(stopTimer) : handleStart}
+              disabled={pending}
+              aria-label={timer ? "Stop and save" : "Start timer"}
+            >
+              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : timer ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            </Button>
+            {timer && (
+              <Button size="icon" variant="ghost" onClick={() => finish(discardTimer)} disabled={pending} aria-label="Discard without saving">
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
 }

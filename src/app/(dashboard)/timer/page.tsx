@@ -1,9 +1,10 @@
 import { getProjects } from "@/actions/projects";
-import { getTimeEntries } from "@/actions/time-entries";
+import { getRunningTimer, getTimeEntries } from "@/actions/time-entries";
 import { Timer } from "@/components/timer";
 import { TimeEntryDialog } from "@/components/time-entry-dialog";
 import { TimeEntryCard } from "@/components/time-entry-card";
 import { format, isToday, isYesterday, startOfDay } from "date-fns";
+import { formatDuration } from "@/lib/invoice-status";
 
 type TimeEntryWithProject = Awaited<ReturnType<typeof getTimeEntries>>[number];
 
@@ -48,17 +49,10 @@ function groupEntriesByDate(entries: TimeEntryWithProject[]): GroupedEntries[] {
   return Array.from(groups.values()).sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-}
 
 
 export default async function TimerPage() {
-  const projects = await getProjects();
-  const timeEntries = await getTimeEntries();
+  const [projects, timeEntries, running] = await Promise.all([getProjects(), getTimeEntries(), getRunningTimer()]);
   const groupedEntries = groupEntriesByDate(timeEntries);
 
   return (
@@ -68,7 +62,13 @@ export default async function TimerPage() {
         <TimeEntryDialog projects={projects} />
       </div>
       
-      <Timer projects={projects} />
+      <Timer
+        projects={projects}
+        running={running}
+        // A server component renders once per request, so reading the clock here is safe.
+        // eslint-disable-next-line react-hooks/purity
+        serverNow={Date.now()}
+      />
 
       <div className="space-y-6">
         <h2 className="text-xl font-semibold">Time Entries</h2>
