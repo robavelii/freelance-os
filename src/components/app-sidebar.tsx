@@ -1,109 +1,70 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { UserButton } from "@clerk/nextjs"
 import {
-  AudioWaveform,
-  BookOpen,
-  Bot,
-  Command,
-  Frame,
-  GalleryVerticalEnd,
-  Map,
-  PieChart,
-  Settings2,
-  SquareTerminal,
-  Users,
   Briefcase,
   Clock,
+  CreditCard,
   FileText,
   LayoutDashboard,
-  CreditCard,
+  Settings2,
+  Users,
+  type LucideIcon,
 } from "lucide-react"
 
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarHeader,
-  SidebarRail,
   SidebarGroup,
-  SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
-  SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
 } from "@/components/ui/sidebar"
-import { UserButton } from "@clerk/nextjs"
-import Link from "next/link"
-import { usePathname } from "next/navigation"
 
-const data = {
-  user: {
-    name: "shadcn",
-    email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
-  },
-  teams: [
-    {
-      name: "FreelanceOS",
-      logo: Command,
-      plan: "Pro",
-    },
-  ],
-  navMain: [
-    {
-      title: "Dashboard",
-      url: "/dashboard",
-      icon: LayoutDashboard,
-    },
-    {
-      title: "Clients",
-      url: "/clients",
-      icon: Users,
-    },
-    {
-      title: "Projects",
-      url: "/projects",
-      icon: Briefcase,
-    },
-    {
-      title: "Time Tracking",
-      url: "/timer",
-      icon: Clock,
-    },
-    {
-      title: "Invoices",
-      url: "/invoices",
-      icon: FileText,
-    },
-    {
-      title: "Expenses",
-      url: "/expenses",
-      icon: CreditCard,
-    },
-    {
-      title: "Settings",
-      url: "/settings",
-      icon: Settings2,
-    },
-  ],
+export type NavItem = { title: string; url: string; icon: LucideIcon }
+
+/** Every destination in the app; the header's breadcrumb names pages from this list too. */
+export const NAV_ITEMS: NavItem[] = [
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Clients", url: "/clients", icon: Users },
+  { title: "Projects", url: "/projects", icon: Briefcase },
+  { title: "Time Tracking", url: "/timer", icon: Clock },
+  { title: "Invoices", url: "/invoices", icon: FileText },
+  { title: "Expenses", url: "/expenses", icon: CreditCard },
+  { title: "Settings", url: "/settings", icon: Settings2 },
+]
+
+/** The destination a path belongs to: /invoices/abc is under Invoices. */
+export function navItemFor(pathname: string) {
+  return NAV_ITEMS.find((item) => pathname === item.url || pathname.startsWith(`${item.url}/`))
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
+  const current = navItemFor(pathname)
 
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
+            <SidebarMenuButton size="lg" asChild tooltip="FreelanceOS">
               <Link href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <Command className="size-4" />
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">FreelanceOS</span>
-                </div>
+                <span
+                  aria-hidden="true"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-input)] bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground"
+                >
+                  F
+                </span>
+                <span className="truncate text-[length:var(--text-md)] font-semibold tracking-[var(--tracking-display)] text-sidebar-accent-foreground">
+                  FreelanceOS
+                </span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -111,25 +72,29 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Platform</SidebarGroupLabel>
-          <SidebarMenu>
-            {data.navMain.map((item) => (
-              <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton asChild isActive={pathname === item.url} tooltip={item.title}>
-                  <Link href={item.url}>
-                    <item.icon />
-                    <span>{item.title}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
+          <nav aria-label="Main">
+            <SidebarMenu>
+              {NAV_ITEMS.map((item) => {
+                const active = item === current
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
+                      <Link href={item.url} aria-current={active ? "page" : undefined}>
+                        <item.icon aria-hidden="true" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
+            </SidebarMenu>
+          </nav>
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-         <div className="p-4 flex items-center gap-4">
-            <UserButton showName />
-         </div>
+        <div className="flex items-center gap-4 p-2">
+          <UserButton showName />
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
