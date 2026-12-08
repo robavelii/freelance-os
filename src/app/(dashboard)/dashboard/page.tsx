@@ -7,6 +7,7 @@ import { IncomeChart } from "@/components/income-chart";
 import { OverdueInvoices } from "@/components/overdue-invoices";
 import { UpcomingInvoices } from "@/components/upcoming-invoices";
 import { auth } from "@clerk/nextjs/server";
+import Link from "next/link";
 import { formatMoney, formatTotals } from "@/lib/money";
 import { formatDuration } from "@/lib/invoice-status";
 
@@ -186,8 +187,8 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {stats.recentInvoices.map((invoice: any) => (
-                <div key={invoice.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors">
+              {stats.recentInvoices.map((invoice) => (
+                <Link key={invoice.id} href={`/invoices/${invoice.id}`} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors">
                   <div className="flex flex-col gap-1">
                     <span className="text-sm font-medium">{invoice.invoiceNumber}</span>
                     <span className="text-xs text-muted-foreground">
@@ -200,7 +201,7 @@ export default async function DashboardPage() {
                     </div>
                     <div className="text-xs text-muted-foreground">{invoice.status}</div>
                   </div>
-                </div>
+                </Link>
               ))}
               {stats.recentInvoices.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-4">

@@ -52,7 +52,7 @@ export default async function ExpensesPage() {
               </div>
               <div className="flex items-center gap-4">
                 <span className="text-lg font-bold">{formatMoney(expense.amount, settings.currency)}</span>
-                <DeleteExpenseButton expenseId={expense.id} />
+                <DeleteExpenseButton expenseId={expense.id} description={expense.description} />
               </div>
             </CardContent>
           </Card>

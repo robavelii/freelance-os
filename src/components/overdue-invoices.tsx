@@ -25,7 +25,7 @@ export function OverdueInvoices({ invoices }: OverdueInvoicesProps) {
       {invoices.map(({ invoice, daysOverdue }) => (
         <Link
           key={invoice.id}
-          href={`/invoices`}
+          href={`/invoices/${invoice.id}`}
           className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors"
         >
           <div className="flex flex-col gap-1">
