@@ -50,25 +50,37 @@ export interface InvoicePDFProps {
   user: UserInfo;
 }
 
+/** Coral, the app's system (design.md), as hex: react-pdf has no oklch. */
+const C = {
+  paper: "#fdfbf8", // cotton
+  ink: "#1d1614",
+  ink2: "#312926",
+  muted: "#615955", // ink-3
+  rule: "#d9d3cf",
+  paid: "#ba4a34",
+  error: "#be2323",
+};
+
 // Styles for the PDF document
 const styles = StyleSheet.create({
   page: {
-    padding: 40,
+    padding: 48,
     fontSize: 10,
     fontFamily: "Helvetica",
-    backgroundColor: "#ffffff",
+    color: C.ink,
+    backgroundColor: C.paper,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 30,
+    marginBottom: 36,
   },
   logoContainer: {
-    width: 100,
+    width: 120,
     height: 50,
   },
   logo: {
-    maxWidth: 100,
+    maxWidth: 120,
     maxHeight: 50,
     objectFit: "contain",
   },
@@ -76,58 +88,61 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   businessName: {
-    fontSize: 16,
-    fontWeight: "bold",
+    fontSize: 14,
+    fontFamily: "Helvetica-Bold",
     marginBottom: 4,
   },
   businessAddress: {
-    color: "#666666",
+    color: C.muted,
     lineHeight: 1.4,
   },
   invoiceTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333333",
-    marginBottom: 20,
+    fontSize: 22,
+    fontFamily: "Helvetica-Bold",
+    letterSpacing: -0.4,
   },
   invoiceDetails: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 30,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: C.rule,
   },
   detailsColumn: {
     width: "45%",
   },
   label: {
-    fontSize: 9,
-    color: "#666666",
+    fontSize: 8.5,
+    color: C.muted,
     marginBottom: 2,
-    textTransform: "uppercase",
   },
   value: {
-    fontSize: 11,
+    fontSize: 10.5,
     marginBottom: 8,
   },
   clientName: {
     fontSize: 12,
-    fontWeight: "bold",
+    fontFamily: "Helvetica-Bold",
     marginBottom: 4,
   },
   table: {
-    marginBottom: 30,
+    marginBottom: 24,
   },
   tableHeader: {
     flexDirection: "row",
-    backgroundColor: "#f3f4f6",
-    padding: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e7eb",
+    borderBottomColor: C.muted,
   },
   tableRow: {
     flexDirection: "row",
-    padding: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e7eb",
+    borderBottomColor: C.rule,
   },
   descriptionCol: {
     width: "50%",
@@ -145,10 +160,8 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   headerText: {
-    fontSize: 9,
-    fontWeight: "bold",
-    color: "#374151",
-    textTransform: "uppercase",
+    fontSize: 8.5,
+    color: C.muted,
   },
   cellText: {
     fontSize: 10,
@@ -161,16 +174,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "flex-end",
     marginBottom: 4,
-    width: 200,
+    width: 220,
   },
   totalLabel: {
     width: 100,
     textAlign: "right",
     paddingRight: 10,
-    color: "#666666",
+    color: C.muted,
   },
   totalValue: {
-    width: 100,
+    width: 120,
     textAlign: "right",
   },
   grandTotal: {
@@ -178,41 +191,42 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     marginTop: 8,
     paddingTop: 8,
-    borderTopWidth: 2,
-    borderTopColor: "#333333",
-    width: 200,
+    borderTopWidth: 1.5,
+    borderTopColor: C.ink,
+    width: 220,
   },
   grandTotalLabel: {
     width: 100,
     textAlign: "right",
     paddingRight: 10,
     fontSize: 12,
-    fontWeight: "bold",
+    fontFamily: "Helvetica-Bold",
   },
   grandTotalValue: {
-    width: 100,
+    width: 120,
     textAlign: "right",
     fontSize: 14,
-    fontWeight: "bold",
+    fontFamily: "Helvetica-Bold",
   },
   footer: {
     position: "absolute",
     bottom: 40,
-    left: 40,
-    right: 40,
+    left: 48,
+    right: 48,
     textAlign: "center",
-    color: "#9ca3af",
+    color: C.muted,
     fontSize: 9,
     borderTopWidth: 1,
-    borderTopColor: "#e5e7eb",
+    borderTopColor: C.rule,
     paddingTop: 10,
   },
   statusBadge: {
-    padding: "4 8",
+    paddingVertical: 3,
+    paddingHorizontal: 8,
     borderRadius: 4,
+    borderWidth: 1,
     fontSize: 9,
-    fontWeight: "bold",
-    textTransform: "uppercase",
+    fontFamily: "Helvetica-Bold",
   },
 });
 
@@ -252,16 +266,15 @@ function formatDate(date: Date): string {
   });
 }
 
-// Status colors for badge
-const statusColors: Record<string, { bg: string; text: string }> = {
-  DRAFT: { bg: "#9ca3af", text: "#ffffff" },
-  SENT: { bg: "#3b82f6", text: "#ffffff" },
-  VIEWED: { bg: "#eab308", text: "#000000" },
-  PAID: { bg: "#22c55e", text: "#ffffff" },
-  OVERDUE: { bg: "#ef4444", text: "#ffffff" },
-  VOID: { bg: "#6b7280", text: "#ffffff" },
+/** Status as a word with an outline: coral ink for the settled state, the error colour for overdue. */
+const statusStyles: Record<string, { label: string; color: string }> = {
+  DRAFT: { label: "Draft", color: C.muted },
+  SENT: { label: "Sent", color: C.ink2 },
+  VIEWED: { label: "Viewed", color: C.ink2 },
+  PAID: { label: "Paid", color: C.paid },
+  OVERDUE: { label: "Overdue", color: C.error },
+  VOID: { label: "Void", color: C.muted },
 };
-
 
 /**
  * PDF Invoice Template Component
@@ -269,7 +282,7 @@ const statusColors: Record<string, { bg: string; text: string }> = {
  * 
  */
 export function InvoicePDF({ invoice, user }: InvoicePDFProps) {
-  const statusColor = statusColors[invoice.status] || statusColors.DRAFT;
+  const statusStyle = statusStyles[invoice.status] || { label: invoice.status, color: C.ink2 };
 
   return (
     <Document>
@@ -304,14 +317,9 @@ export function InvoicePDF({ invoice, user }: InvoicePDFProps) {
 
         {/* Invoice Title and Status */}
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-          <Text style={styles.invoiceTitle}>INVOICE</Text>
-          <View
-            style={[
-              styles.statusBadge,
-              { backgroundColor: statusColor.bg, color: statusColor.text },
-            ]}
-          >
-            <Text style={{ color: statusColor.text }}>{invoice.status}</Text>
+          <Text style={styles.invoiceTitle}>Invoice</Text>
+          <View style={[styles.statusBadge, { borderColor: statusStyle.color }]}>
+            <Text style={{ color: statusStyle.color }}>{statusStyle.label}</Text>
           </View>
         </View>
 

@@ -109,6 +109,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A sheet of cotton stock on the desk, lit from the left (Coral § Surfaces). */
+@utility stock {
+  background-color: var(--color-cotton);
+  background-image: linear-gradient(100deg, var(--color-cotton), transparent 45%);
+  color: var(--color-print);
+  border-radius: var(--radius-stock);
+  box-shadow: var(--edge-stock), var(--cast-stock);
+}
+
+/* The desk the stock lies on: daylight from the left. */
+@utility desk {
+  background-color: var(--color-desk);
+  background-image: radial-gradient(90% 120% at 0% 30%, var(--color-cotton), transparent 62%);
+}
+
 /* Kept until the dashboard and landing redesigns replace the screens that still use them. */
 @layer utilities {
   .glass {

@@ -54,22 +54,22 @@ export function PayInvoiceButton({ publicToken }: PayInvoiceButtonProps) {
         onClick={handlePayment}
         disabled={isLoading}
         size="lg"
-        className="w-full"
+        className="h-12 w-full"
       >
         {isLoading ? (
           <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />
-            Processing...
+            <Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />
+            Processing…
           </>
         ) : (
           <>
-            <CreditCard className="mr-2 h-4 w-4" />
+            <CreditCard aria-hidden="true" className="mr-2 h-4 w-4" />
             Pay Now
           </>
         )}
       </Button>
       {error && (
-        <p className="text-sm text-destructive text-center">
+        <p role="alert" className="text-sm text-destructive text-center">
           {error}
         </p>
       )}
