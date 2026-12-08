@@ -151,7 +151,7 @@ export function EditProjectDialog({ project, clients }: EditProjectDialogProps) 
           </div>
           <div className="grid gap-2">
             <Label htmlFor="status">Status</Label>
-            <Select value={currentStatus} onValueChange={(value) => setValue("status", value as any)}>
+            <Select value={currentStatus} onValueChange={(value) => setValue("status", value as z.infer<typeof formSchema>["status"])}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>

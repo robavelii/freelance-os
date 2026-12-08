@@ -30,7 +30,7 @@ export async function getExpenses(page = 1) {
   return { expenses, total };
 }
 
-export async function createExpense(prevState: any, formData: FormData) {
+export async function createExpense(prevState: unknown, formData: FormData) {
   const { userId } = await auth();
   if (!userId) return { message: "Unauthorized" };
 
