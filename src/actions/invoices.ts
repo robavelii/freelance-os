@@ -8,6 +8,7 @@ import { generateInvoiceNumber } from "@/lib/invoice-number";
 import { getUserSettings } from "@/lib/settings";
 import { sendInvoiceEmail } from "@/lib/email/send-invoice";
 import { Prisma } from "@/lib/prisma/generated/client";
+import { pageArgs, parsePage } from "@/lib/pagination";
 import { effectiveStatusWhere, startOfUtcDay, type InvoiceStatus } from "@/lib/invoice-status";
 import { dateInput, id as idSchema, money, requiredText, statusesAllowedBefore, text } from "@/lib/validation";
 
@@ -29,7 +30,7 @@ const sendOptionsSchema = z
   .object({ subject: text(200), message: text(5000) })
   .optional();
 
-export async function getInvoices(statusFilter?: InvoiceStatus | "ALL") {
+export async function getInvoices(statusFilter?: InvoiceStatus | "ALL", page = 1) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
@@ -40,14 +41,21 @@ export async function getInvoices(statusFilter?: InvoiceStatus | "ALL") {
     ? effectiveStatusWhere(statusFilter, startOfUtcDay())
     : {};
 
-  return await prisma.invoice.findMany({
-    where: { userId, ...filter },
-    include: {
-      client: true,
-      items: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const where = { userId, ...filter };
+  const [invoices, total] = await Promise.all([
+    prisma.invoice.findMany({
+      where,
+      include: {
+        client: true,
+        _count: { select: { items: true } },
+      },
+      // id breaks ties, so a page boundary never repeats or skips a row.
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...pageArgs(parsePage(String(page))),
+    }),
+    prisma.invoice.count({ where }),
+  ]);
+  return { invoices, total };
 }
 
 export async function getInvoice(id: string) {

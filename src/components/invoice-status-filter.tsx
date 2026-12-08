@@ -20,6 +20,7 @@ export function InvoiceStatusFilter() {
 
   const handleStatusChange = (value: string) => {
     const params = new URLSearchParams(searchParams.toString())
+    params.delete("page") // a new filter starts at its first page
     if (value === "ALL") {
       params.delete("status")
     } else {
