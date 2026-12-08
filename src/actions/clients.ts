@@ -2,36 +2,21 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { ensureUser } from "@/lib/users";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { id as idSchema, requiredText, text } from "@/lib/validation";
 
 const clientSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  email: z.string().email().optional().or(z.literal("")),
-  company: z.string().optional(),
-  address: z.string().optional(),
+  name: requiredText(200, "Name is required"),
+  email: z.preprocess((v) => (v === "" ? undefined : v), z.email("Invalid email").max(254).optional()),
+  company: text(200),
+  address: text(1000),
 });
 
 export async function getClients() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
-
-  // Ensure user exists in DB (sync with Clerk)
-  let user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) {
-      // This might happen if webhook hasn't fired yet or first login
-      // For now, lazily create user
-      const clerkUser = await (await import("@clerk/nextjs/server")).currentUser();
-      if (clerkUser) {
-          user = await prisma.user.create({
-              data: {
-                  id: userId,
-                  email: clerkUser.emailAddresses[0].emailAddress,
-                  name: `${clerkUser.firstName} ${clerkUser.lastName}`,
-              }
-          })
-      }
-  }
 
   return await prisma.client.findMany({
     where: { userId },
@@ -56,6 +41,7 @@ export async function createClient(prevState: any, formData: FormData) {
   }
 
   try {
+    await ensureUser(userId);
     await prisma.client.create({
       data: {
         ...parsed.data,
@@ -72,6 +58,7 @@ export async function createClient(prevState: any, formData: FormData) {
 export async function getClientById(id: string) {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
+  if (!idSchema.safeParse(id).success) return null;
 
   return await prisma.client.findUnique({
     where: { id, userId },
@@ -80,4 +67,58 @@ export async function getClientById(id: string) {
       invoices: { orderBy: { issueDate: "desc" } },
     },
   });
+}
+
+export async function updateClient(id: string, formData: FormData) {
+  const { userId } = await auth();
+  if (!userId) return { message: "Unauthorized" };
+  if (!idSchema.safeParse(id).success) return { message: "Client not found" };
+
+  const parsed = clientSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) {
+    return { message: parsed.error.issues[0]?.message ?? "Invalid data" };
+  }
+
+  // Empty optional fields clear the stored value.
+  const { name, email = null, company = null, address = null } = parsed.data;
+  const { count } = await prisma.client.updateMany({
+    where: { id, userId },
+    data: { name, email, company, address },
+  });
+  if (count === 0) return { message: "Client not found" };
+
+  revalidatePath("/clients");
+  revalidatePath(`/clients/${id}`);
+  return { message: "Client updated", success: true };
+}
+
+/**
+ * Deletes a client with its projects and their time entries. A client with
+ * invoices is refused: invoices are financial records, and the database
+ * would refuse it too (invoices.client_id is ON DELETE RESTRICT).
+ */
+export async function deleteClient(id: string) {
+  const { userId } = await auth();
+  if (!userId) return { message: "Unauthorized" };
+  if (!idSchema.safeParse(id).success) return { message: "Client not found" };
+
+  const client = await prisma.client.findUnique({
+    where: { id, userId },
+    select: { _count: { select: { invoices: true } } },
+  });
+  if (!client) return { message: "Client not found" };
+  if (client._count.invoices > 0) {
+    const n = client._count.invoices;
+    return { message: `This client has ${n} invoice${n === 1 ? "" : "s"}, so it can't be deleted. Invoices are kept as records.` };
+  }
+
+  try {
+    await prisma.client.deleteMany({ where: { id, userId } });
+  } catch (e) {
+    // An invoice created meanwhile: the foreign key refuses the delete.
+    console.error(e);
+    return { message: "This client has invoices now, so it can't be deleted." };
+  }
+  revalidatePath("/clients");
+  return { message: "Client deleted", success: true };
 }

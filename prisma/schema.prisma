@@ -8,8 +8,11 @@ datasource db {
 }
 
 model User {
+  /// The Clerk user id.
   id               String   @id @default(cuid())
-  email            String   @unique
+  /// The primary address in Clerk, if the account has one (phone-only sign-ins don't).
+  /// Not unique: Clerk owns identity, and an address can move between accounts.
+  email            String?
   name             String?
   currency         String   @default("USD")
   hourlyRate       Decimal? @map("hourly_rate")
@@ -44,6 +47,7 @@ model Client {
   projects Project[]
   invoices Invoice[]
 
+  @@index([userId])
   @@map("clients")
 }
 
@@ -59,6 +63,7 @@ model Project {
   client      Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
   timeEntries TimeEntry[]
 
+  @@index([clientId, status])
   @@map("projects")
 }
 
@@ -80,6 +85,7 @@ model TimeEntry {
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
+  @@index([projectId, startTime])
   @@map("time_entries")
 }
 
@@ -90,7 +96,8 @@ model Invoice {
   invoiceNumber   String        @map("invoice_number")
   status          InvoiceStatus @default(DRAFT)
   issueDate       DateTime      @default(now()) @map("issue_date")
-  dueDate         DateTime      @map("due_date")
+  /// A calendar date, no time: overdue starts the day after.
+  dueDate         DateTime      @map("due_date") @db.Date
   totalAmount     Decimal       @map("total_amount")
   currency        String        @default("USD")
   sentAt          DateTime?     @map("sent_at")
@@ -103,9 +110,15 @@ model Invoice {
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
   user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  client Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// Restrict: an invoice is a financial record, deleting its client must not delete it.
+  client Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   items  InvoiceItem[]
 
+  @@unique([userId, invoiceNumber])
+  @@index([userId, status, dueDate])
+  @@index([userId, paidAt])
+  @@index([userId, createdAt])
+  @@index([clientId])
   @@map("invoices")
 }
 
@@ -119,6 +132,7 @@ model InvoiceItem {
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
+  @@index([invoiceId])
   @@map("invoice_items")
 }
 
@@ -134,6 +148,7 @@ model Expense {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, date])
   @@map("expenses")
 }
 

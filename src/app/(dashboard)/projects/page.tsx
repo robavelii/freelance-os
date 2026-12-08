@@ -3,19 +3,14 @@ import { getClients } from "@/actions/clients";
 import { ProjectDialog } from "@/components/project-dialog";
 import { EditProjectDialog } from "@/components/edit-project-dialog";
 import { ProjectStatusFilter } from "@/components/project-status-filter";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { ProjectStatusBadge } from "@/components/invoice-status-badge";
+import { PageHeader } from "@/components/page-header";
+import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDistanceToNow } from "date-fns";
 
 interface Props {
   searchParams: Promise<{ status?: string }>;
 }
-
-const statusColors: Record<string, string> = {
-  ACTIVE: "bg-green-500/10 text-green-500",
-  COMPLETED: "bg-blue-500/10 text-blue-500",
-  ARCHIVED: "bg-gray-500/10 text-gray-500",
-};
 
 export default async function ProjectsPage({ searchParams }: Props) {
   const { status } = await searchParams;
@@ -29,46 +24,50 @@ export default async function ProjectsPage({ searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
+      <PageHeader title="Projects">
         <ProjectDialog clients={clients} />
-      </div>
+      </PageHeader>
 
       <ProjectStatusFilter />
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {projects.map((project) => (
-          <Card key={project.id}>
-            <CardHeader className="flex flex-row items-start justify-between space-y-0">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  {project.name}
-                  <Badge variant="secondary" className={statusColors[project.status]}>
-                    {project.status.toLowerCase()}
-                  </Badge>
-                </CardTitle>
-                <CardDescription>{project.client.name}</CardDescription>
-              </div>
-              <EditProjectDialog project={project} clients={clients} />
-            </CardHeader>
-            <CardContent>
-              <div className="text-sm text-muted-foreground">
-                <p>Updated {formatDistanceToNow(project.updatedAt)} ago</p>
-                {project.hourlyRate && <p className="mt-1">Rate: ${Number(project.hourlyRate)}/hr</p>}
-              </div>
-              <div className="mt-4">
-                <span className="text-sm font-bold">{project._count.timeEntries}</span>
-                <span className="text-xs text-muted-foreground ml-1">Time Entries</span>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        {projects.length === 0 && (
-          <div className="col-span-full text-center py-10 text-muted-foreground">
-            No projects found. Create one to start tracking time.
-          </div>
-        )}
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Project</TableHead>
+            <TableHead className="hidden sm:table-cell">Client</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="hidden text-right lg:table-cell">Rate</TableHead>
+            <TableHead className="hidden text-right md:table-cell">Time Entries</TableHead>
+            <TableHead className="hidden lg:table-cell">Updated</TableHead>
+            <TableHead><span className="sr-only">Edit</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {projects.map((project) => (
+            <TableRow key={project.id}>
+              <TableCell className="font-medium">
+                {project.name}
+                <span className="block text-xs font-normal text-muted-foreground sm:hidden">{project.client.name}</span>
+              </TableCell>
+              <TableCell className="hidden text-muted-foreground sm:table-cell">{project.client.name}</TableCell>
+              <TableCell><ProjectStatusBadge status={project.status} /></TableCell>
+              <TableCell className="fig hidden whitespace-nowrap text-right lg:table-cell">
+                {project.hourlyRate ? `$${Number(project.hourlyRate)}/hr` : ""}
+              </TableCell>
+              <TableCell className="fig hidden text-right md:table-cell">{project._count.timeEntries}</TableCell>
+              <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
+                {formatDistanceToNow(project.updatedAt)} ago
+              </TableCell>
+              <TableCell className="w-12 py-1 text-right">
+                <EditProjectDialog project={project} clients={clients} />
+              </TableCell>
+            </TableRow>
+          ))}
+          {projects.length === 0 && (
+            <TableEmpty colSpan={7}>No projects found. Create one to start tracking time.</TableEmpty>
+          )}
+        </TableBody>
+      </Table>
     </div>
   );
 }

@@ -1,11 +1,15 @@
 import { getProjects } from "@/actions/projects";
-import { getTimeEntries } from "@/actions/time-entries";
+import { getRunningTimer, getTimeEntries } from "@/actions/time-entries";
 import { Timer } from "@/components/timer";
 import { TimeEntryDialog } from "@/components/time-entry-dialog";
 import { TimeEntryCard } from "@/components/time-entry-card";
 import { format, isToday, isYesterday, startOfDay } from "date-fns";
+import { formatDuration } from "@/lib/invoice-status";
+import { Pagination } from "@/components/pagination";
+import { PageHeader } from "@/components/page-header";
+import { pageCount, parsePage } from "@/lib/pagination";
 
-type TimeEntryWithProject = Awaited<ReturnType<typeof getTimeEntries>>[number];
+type TimeEntryWithProject = Awaited<ReturnType<typeof getTimeEntries>>["entries"][number];
 
 interface GroupedEntries {
   date: Date;
@@ -48,52 +52,56 @@ function groupEntriesByDate(entries: TimeEntryWithProject[]): GroupedEntries[] {
   return Array.from(groups.values()).sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-}
 
 
-export default async function TimerPage() {
-  const projects = await getProjects();
-  const timeEntries = await getTimeEntries();
+export default async function TimerPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = parsePage((await searchParams).page);
+  const [projects, { entries: timeEntries, total }, running] = await Promise.all([
+    getProjects(),
+    getTimeEntries(page),
+    getRunningTimer(),
+  ]);
   const groupedEntries = groupEntriesByDate(timeEntries);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Time Tracking</h1>
+      <PageHeader title="Time Tracking">
         <TimeEntryDialog projects={projects} />
-      </div>
-      
-      <Timer projects={projects} />
+      </PageHeader>
 
-      <div className="space-y-6">
-        <h2 className="text-xl font-semibold">Time Entries</h2>
-        
+      <Timer
+        projects={projects}
+        running={running}
+        // A server component renders once per request, so reading the clock here is safe.
+        // eslint-disable-next-line react-hooks/purity
+        serverNow={Date.now()}
+      />
+
+      <div className="flex flex-col gap-6">
+        <h2 className="text-xl">Time Entries</h2>
+
         {groupedEntries.length === 0 ? (
-          <div className="text-center py-10 text-muted-foreground">
+          <p className="rounded-card border bg-card py-12 text-center text-sm text-muted-foreground">
             No time entries yet. Start the timer above!
-          </div>
+          </p>
         ) : (
           groupedEntries.map((group) => (
-            <div key={group.dateLabel} className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-medium text-muted-foreground">{group.dateLabel}</h3>
-                <span className="text-sm font-mono font-semibold bg-muted px-2 py-1 rounded">
-                  Total: {formatDuration(group.totalDuration)}
+            <section key={group.dateLabel} className="flex flex-col gap-2" aria-label={group.dateLabel}>
+              <div className="flex items-baseline justify-between gap-4 px-1">
+                <h3 className="text-sm font-medium tracking-normal text-muted-foreground">{group.dateLabel}</h3>
+                <span className="text-sm text-muted-foreground">
+                  Total: <span className="fig text-foreground">{formatDuration(group.totalDuration)}</span>
                 </span>
               </div>
-              <div className="grid gap-3">
+              <ul className="rounded-card border bg-card shadow-[var(--shadow-card)]">
                 {group.entries.map((entry) => (
                   <TimeEntryCard key={entry.id} entry={entry} projects={projects} />
                 ))}
-              </div>
-            </div>
+              </ul>
+            </section>
           ))
         )}
+        <Pagination page={page} pageCount={pageCount(total, 50)} path="/timer" />
       </div>
     </div>
   );

@@ -24,8 +24,16 @@ function escapeCSVValue(value: unknown): string {
     return '';
   }
   
-  const stringValue = String(value);
-  
+  let stringValue = String(value);
+
+  // A cell starting with = + - @ (or a tab or CR) is run as a formula by
+  // Excel and Sheets, so a client named "=HYPERLINK(...)" would become a live
+  // link in the owner's spreadsheet. Prefix such text with ' so it stays text.
+  // Plain numbers like -12.50 are left alone.
+  if (/^[=+\-@\t\r]/.test(stringValue) && !/^-?\d+(\.\d+)?$/.test(stringValue)) {
+    stringValue = `'${stringValue}`;
+  }
+
   // Check if escaping is needed
   const needsEscaping = stringValue.includes(',') || 
                         stringValue.includes('"') || 

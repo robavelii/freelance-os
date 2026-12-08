@@ -1,6 +1,5 @@
 "use client"
 
-import { Card, CardContent } from "@/components/ui/card"
 import { EditTimeEntryDialog } from "@/components/edit-time-entry-dialog"
 import { format } from "date-fns"
 
@@ -31,28 +30,25 @@ function formatDuration(seconds: number): string {
   return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`
 }
 
+/** One finished entry, as a ruled row in its day's list. */
 export function TimeEntryCard({ entry, projects }: TimeEntryCardProps) {
   return (
-    <Card>
-      <CardContent className="flex items-center justify-between p-4">
-        <div className="flex flex-col gap-1">
-          <span className="font-medium">{entry.description || "No description"}</span>
-          <span className="text-sm text-muted-foreground">
-            {entry.project.name} • {entry.project.client.name}
+    <li className="flex items-center justify-between gap-4 border-b px-4 py-3 last:border-0">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate font-medium">{entry.description || "No description"}</span>
+        <span className="truncate text-sm text-muted-foreground">
+          {entry.project.name} · {entry.project.client.name}
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-col items-end gap-0.5">
+          <span className="fig">{entry.duration ? formatDuration(entry.duration) : "00:00:00"}</span>
+          <span className="fig text-xs text-muted-foreground">
+            {format(entry.startTime, "h:mm a")} - {entry.endTime ? format(entry.endTime, "h:mm a") : "Now"}
           </span>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex flex-col items-end gap-1">
-            <span className="font-mono font-bold">
-              {entry.duration ? formatDuration(entry.duration) : "00:00:00"}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {format(entry.startTime, "h:mm a")} - {entry.endTime ? format(entry.endTime, "h:mm a") : "Now"}
-            </span>
-          </div>
-          <EditTimeEntryDialog entry={entry} projects={projects} />
-        </div>
-      </CardContent>
-    </Card>
+        <EditTimeEntryDialog entry={entry} projects={projects} />
+      </div>
+    </li>
   )
 }

@@ -1,23 +1,23 @@
 "use client"
 
-import { deleteExpense } from "@/actions/expenses"
-import { Button } from "@/components/ui/button"
 import { Trash2 } from "lucide-react"
-import { toast } from "sonner"
+import { deleteExpense } from "@/actions/expenses"
+import { ConfirmAction } from "@/components/confirm-action"
+import { Button } from "@/components/ui/button"
 
-export function DeleteExpenseButton({ expenseId }: { expenseId: string }) {
-  const handleDelete = async () => {
-    const result = await deleteExpense(expenseId)
-    if (result.success) {
-      toast.success("Expense deleted")
-    } else {
-      toast.error("Failed to delete expense")
-    }
-  }
-
+export function DeleteExpenseButton({ expenseId, description }: { expenseId: string; description: string }) {
   return (
-    <Button variant="ghost" size="icon" onClick={handleDelete}>
-      <Trash2 className="h-4 w-4 text-red-500" />
-    </Button>
+    <ConfirmAction
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={`Delete expense: ${description}`}>
+          <Trash2 className="h-4 w-4 text-destructive" />
+        </Button>
+      }
+      title="Delete this expense?"
+      description={<p>&ldquo;{description}&rdquo; will be removed. This can&apos;t be undone.</p>}
+      confirmLabel="Delete expense"
+      destructive
+      action={() => deleteExpense(expenseId)}
+    />
   )
 }

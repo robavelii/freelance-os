@@ -99,8 +99,14 @@ export default function SettingsPage() {
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        toast.error("Logo must be less than 2MB");
+      // PNG or JPEG: the formats the invoice PDF can draw. 500 KB keeps the
+      // saved settings under the 1 MB limit on a server action's request.
+      if (file.type !== "image/png" && file.type !== "image/jpeg") {
+        toast.error("Logo must be a PNG or JPEG image");
+        return;
+      }
+      if (file.size > 500 * 1024) {
+        toast.error("Logo must be 500 KB or less");
         return;
       }
       setLogoFile(file);
@@ -158,7 +164,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-muted-foreground" />
       </div>
     );
   }
@@ -214,24 +220,25 @@ export default function SettingsPage() {
                       size="icon"
                       className="absolute -top-2 -right-2 h-6 w-6"
                       onClick={removeLogo}
+                      aria-label="Remove logo"
                     >
-                      <X className="h-4 w-4" />
+                      <X aria-hidden="true" className="h-4 w-4" />
                     </Button>
                   </div>
                 ) : (
                   <div className="h-20 w-20 border-2 border-dashed rounded flex items-center justify-center text-muted-foreground">
-                    <Upload className="h-8 w-8" />
+                    <Upload aria-hidden="true" className="h-8 w-8" />
                   </div>
                 )}
                 <div>
                   <Input
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg"
                     onChange={handleLogoChange}
                     className="max-w-[200px]"
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Max 2MB. PNG, JPG, or SVG.
+                    Max 500 KB. PNG or JPEG.
                   </p>
                 </div>
               </div>
@@ -258,7 +265,7 @@ export default function SettingsPage() {
                 maxLength={10}
               />
               {errors.invoicePrefix && (
-                <span className="text-red-500 text-sm">
+                <span role="alert" className="text-sm text-destructive">
                   {errors.invoicePrefix.message}
                 </span>
               )}
@@ -284,7 +291,7 @@ export default function SettingsPage() {
                 </SelectContent>
               </Select>
               {errors.currency && (
-                <span className="text-red-500 text-sm">
+                <span role="alert" className="text-sm text-destructive">
                   {errors.currency.message}
                 </span>
               )}
@@ -300,7 +307,7 @@ export default function SettingsPage() {
                 placeholder="30"
               />
               {errors.paymentTermsDays && (
-                <span className="text-red-500 text-sm">
+                <span role="alert" className="text-sm text-destructive">
                   {errors.paymentTermsDays.message}
                 </span>
               )}
@@ -339,7 +346,7 @@ export default function SettingsPage() {
 
         <div className="flex justify-end">
           <Button type="submit" disabled={saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />}
             Save Settings
           </Button>
         </div>

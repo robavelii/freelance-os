@@ -2,58 +2,65 @@ import { getExpenses } from "@/actions/expenses";
 import { ExpenseDialog } from "@/components/expense-dialog";
 import { DeleteExpenseButton } from "@/components/delete-expense-button";
 import { ExportCSVButton } from "@/components/export-csv-button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Figures } from "@/components/figures";
+import { PageHeader } from "@/components/page-header";
+import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
+import { auth } from "@clerk/nextjs/server";
+import { prisma } from "@/lib/prisma";
+import { getUserSettings } from "@/lib/settings";
+import { formatMoney } from "@/lib/money";
+import { Pagination } from "@/components/pagination";
+import { pageCount, parsePage } from "@/lib/pagination";
 
-export default async function ExpensesPage() {
-  const expenses = await getExpenses();
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = parsePage((await searchParams).page);
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
 
-  const totalExpenses = expenses.reduce((sum: number, expense: { amount: any }) => {
-    return sum + Number(expense.amount);
-  }, 0);
+  // Expenses carry no currency of their own: they are in the user's currency.
+  const [{ expenses, total: count }, settings, total] = await Promise.all([
+    getExpenses(page),
+    getUserSettings(userId),
+    prisma.expense.aggregate({ where: { userId }, _sum: { amount: true } }),
+  ]);
+  const totalExpenses = total._sum.amount ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Expenses</h1>
-        <div className="flex items-center gap-2">
-          <ExportCSVButton endpoint="expenses" />
-          <ExpenseDialog />
-        </div>
-      </div>
+      <PageHeader title="Expenses">
+        <ExportCSVButton endpoint="expenses" />
+        <ExpenseDialog />
+      </PageHeader>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Total Expenses</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-3xl font-bold">${totalExpenses.toFixed(2)}</p>
-        </CardContent>
-      </Card>
+      <Figures items={[{ label: "Total Expenses", value: formatMoney(totalExpenses, settings.currency) }]} />
 
-      <div className="grid gap-4">
-        {expenses.map((expense: any) => (
-          <Card key={expense.id}>
-            <CardContent className="flex items-center justify-between p-4">
-              <div className="flex flex-col gap-1">
-                <span className="font-medium">{expense.description}</span>
-                <span className="text-sm text-muted-foreground">
-                  {format(expense.date, "MMM d, yyyy")}
-                </span>
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="text-lg font-bold">${Number(expense.amount).toFixed(2)}</span>
-                <DeleteExpenseButton expenseId={expense.id} />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        {expenses.length === 0 && (
-          <div className="text-center py-10 text-muted-foreground">
-            No expenses recorded yet. Add one to start tracking.
-          </div>
-        )}
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Date</TableHead>
+            <TableHead>Description</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
+            <TableHead><span className="sr-only">Delete</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {expenses.map((expense) => (
+            <TableRow key={expense.id}>
+              <TableCell className="whitespace-nowrap text-muted-foreground">{format(expense.date, "MMM d, yyyy")}</TableCell>
+              <TableCell className="font-medium">{expense.description}</TableCell>
+              <TableCell className="fig whitespace-nowrap text-right">{formatMoney(expense.amount, settings.currency)}</TableCell>
+              <TableCell className="w-12 py-1 text-right">
+                <DeleteExpenseButton expenseId={expense.id} description={expense.description} />
+              </TableCell>
+            </TableRow>
+          ))}
+          {expenses.length === 0 && (
+            <TableEmpty colSpan={4}>No expenses recorded yet. Add one to start tracking.</TableEmpty>
+          )}
+        </TableBody>
+      </Table>
+      <Pagination page={page} pageCount={pageCount(count)} path="/expenses" />
     </div>
   );
 }

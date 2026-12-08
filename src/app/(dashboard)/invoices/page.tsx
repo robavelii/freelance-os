@@ -6,102 +6,89 @@ import { DownloadPDFButton } from "@/components/download-pdf-button";
 import { SendInvoiceDialog } from "@/components/send-invoice-dialog";
 import { MarkPaidButton } from "@/components/mark-paid-button";
 import { ExportCSVButton } from "@/components/export-csv-button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Figures } from "@/components/figures";
+import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
+import { PageHeader } from "@/components/page-header";
+import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from "date-fns";
-
-const statusColors: Record<string, string> = {
-  DRAFT: "bg-gray-500",
-  SENT: "bg-blue-500",
-  VIEWED: "bg-yellow-500",
-  PAID: "bg-green-500",
-  OVERDUE: "bg-red-500",
-  VOID: "bg-gray-400",
-};
+import Link from "next/link";
+import { Pagination } from "@/components/pagination";
+import { pageCount, parsePage } from "@/lib/pagination";
+import { auth } from "@clerk/nextjs/server";
+import { getUserSettings } from "@/lib/settings";
+import { sumByCurrency } from "@/lib/analytics";
+import { formatMoney, formatTotals } from "@/lib/money";
+import { AWAITING_PAYMENT, effectiveStatus, formatDueDate, startOfUtcDay } from "@/lib/invoice-status";
 
 interface InvoicesPageProps {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }
 
 export default async function InvoicesPage({ searchParams }: InvoicesPageProps) {
   const params = await searchParams;
   const statusFilter = params.status as InvoiceStatus | "ALL" | undefined;
-  const invoices = await getInvoices(statusFilter);
-  const clients = await getClients();
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
 
-  const totalAmount = invoices
-    .filter((inv: any) => inv.status === "PAID")
-    .reduce((sum: number, invoice: any) => sum + Number(invoice.totalAmount), 0);
+  const settings = await getUserSettings(userId);
+  const page = parsePage(params.page);
+  const [{ invoices, total }, clients, invoiced, paid, outstanding] = await Promise.all([
+    getInvoices(statusFilter, page),
+    getClients(),
+    // Drafts and void invoices were never billed.
+    sumByCurrency({ userId, status: { in: [...AWAITING_PAYMENT, "PAID"] } }, settings.currency),
+    sumByCurrency({ userId, status: "PAID" }, settings.currency),
+    sumByCurrency({ userId, status: { in: AWAITING_PAYMENT } }, settings.currency),
+  ]);
+  const today = startOfUtcDay();
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Invoices</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <ExportCSVButton endpoint="invoices" />
-          <InvoiceStatusFilter />
-          <InvoiceDialog clients={clients} />
-        </div>
-      </div>
+      <PageHeader title="Invoices">
+        <ExportCSVButton endpoint="invoices" />
+        <InvoiceStatusFilter />
+        <InvoiceDialog clients={clients} paymentTermsDays={settings.paymentTermsDays} currency={settings.currency} />
+      </PageHeader>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Total Invoiced</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">
-              ${invoices.reduce((sum: number, inv: any) => sum + Number(inv.totalAmount), 0).toFixed(2)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Total Paid</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold text-green-600">${totalAmount.toFixed(2)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Outstanding</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold text-orange-600">
-              ${invoices
-                .filter((inv: any) => inv.status !== "PAID" && inv.status !== "VOID")
-                .reduce((sum: number, inv: any) => sum + Number(inv.totalAmount), 0)
-                .toFixed(2)}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <Figures
+        items={[
+          { label: "Total Invoiced", value: formatTotals(invoiced, settings.currency) },
+          { label: "Total Paid", value: formatTotals(paid, settings.currency) },
+          { label: "Outstanding", value: formatTotals(outstanding, settings.currency) },
+        ]}
+      />
 
-      <div className="grid gap-4">
-        {invoices.map((invoice: any) => (
-          <Card key={invoice.id}>
-            <CardHeader>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <CardTitle>{invoice.invoiceNumber}</CardTitle>
-                  <CardDescription>{invoice.client.name}</CardDescription>
-                </div>
-                <Badge className={`w-fit ${statusColors[invoice.status]}`}>
-                  {invoice.status}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-sm text-muted-foreground">
-                  <p>Issue Date: {format(invoice.issueDate, "MMM d, yyyy")}</p>
-                  <p>Due Date: {format(invoice.dueDate, "MMM d, yyyy")}</p>
-                  <p className="mt-2">{invoice.items.length} item(s)</p>
-                </div>
-                <div className="flex flex-col items-start gap-2 sm:items-end">
-                  <p className="text-2xl font-bold">${Number(invoice.totalAmount).toFixed(2)}</p>
-                  <div className="flex flex-wrap gap-2">
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Invoice</TableHead>
+            <TableHead className="hidden sm:table-cell">Client</TableHead>
+            <TableHead className="hidden lg:table-cell">Issue Date</TableHead>
+            <TableHead className="hidden md:table-cell">Due Date</TableHead>
+            <TableHead className="hidden text-right lg:table-cell">Items</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="hidden md:table-cell"><span className="sr-only">Actions</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {invoices.map((invoice) => {
+            const status = effectiveStatus(invoice.status, invoice.dueDate, today);
+            return (
+              <TableRow key={invoice.id}>
+                <TableCell className="whitespace-nowrap font-medium">
+                  <Link href={`/invoices/${invoice.id}`} className="underline-offset-4 hover:underline">{invoice.invoiceNumber}</Link>
+                  {/* On a phone the client rides under the number; the actions are on the invoice's own page. */}
+                  <span className="block text-xs font-normal text-muted-foreground sm:hidden">{invoice.client.name}</span>
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">{invoice.client.name}</TableCell>
+                <TableCell className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{format(invoice.issueDate, "MMM d, yyyy")}</TableCell>
+                <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{formatDueDate(invoice.dueDate)}</TableCell>
+                <TableCell className="fig hidden text-right lg:table-cell">{invoice._count.items}</TableCell>
+                <TableCell className="fig whitespace-nowrap text-right">{formatMoney(invoice.totalAmount, invoice.currency)}</TableCell>
+                <TableCell><InvoiceStatusBadge status={status} /></TableCell>
+                <TableCell className="hidden py-2 md:table-cell">
+                  <div className="flex justify-end gap-2">
                     <SendInvoiceDialog
                       invoiceId={invoice.id}
                       invoiceNumber={invoice.invoiceNumber}
@@ -114,22 +101,19 @@ export default async function InvoicesPage({ searchParams }: InvoicesPageProps) 
                       invoiceNumber={invoice.invoiceNumber}
                       disabled={invoice.status === "PAID" || invoice.status === "VOID"}
                     />
-                    <DownloadPDFButton 
-                      invoiceId={invoice.id} 
-                      invoiceNumber={invoice.invoiceNumber} 
+                    <DownloadPDFButton
+                      invoiceId={invoice.id}
+                      invoiceNumber={invoice.invoiceNumber}
                     />
                   </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        {invoices.length === 0 && (
-          <div className="text-center py-10 text-muted-foreground">
-            No invoices yet. Create one to get started.
-          </div>
-        )}
-      </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+          {invoices.length === 0 && <TableEmpty colSpan={8}>No invoices yet. Create one to get started.</TableEmpty>}
+        </TableBody>
+      </Table>
+      <Pagination page={page} pageCount={pageCount(total)} path="/invoices" params={{ status: params.status }} />
     </div>
   );
 }

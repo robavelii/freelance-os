@@ -28,7 +28,6 @@ export async function generateInvoicePDF(
           businessName: true,
           businessAddress: true,
           logoUrl: true,
-          email: true,
         },
       },
     },
@@ -70,7 +69,6 @@ export async function generateInvoicePDF(
     businessName: invoice.user.businessName,
     businessAddress: invoice.user.businessAddress,
     logoUrl: invoice.user.logoUrl,
-    email: invoice.user.email,
   };
 
   // Render PDF to buffer

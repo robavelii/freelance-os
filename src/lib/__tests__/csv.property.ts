@@ -24,7 +24,9 @@ const testColumns: CSVColumn<TestRecord>[] = [
 
 // Arbitrary for simple string values (avoiding problematic characters for basic round-trip)
 const simpleStringArb = fc.string({ minLength: 0, maxLength: 50 })
-  .filter(s => !s.includes('\n') && !s.includes('\r'));
+  .filter(s => !s.includes('\n') && !s.includes('\r'))
+  // Text that starts like a formula is exported with a ' in front on purpose (see the test below).
+  .filter(s => !/^[=+\-@\t]/.test(s));
 
 // Arbitrary for test records with simple values
 const testRecordArb: fc.Arbitrary<TestRecord> = fc.record({
@@ -129,5 +131,20 @@ describe('CSV Property Tests', () => {
       ),
       { numRuns: 100 }
     );
+  });
+
+  it('prefixes cells that a spreadsheet would run as a formula', () => {
+    const records: TestRecord[] = [
+      { id: '1', name: '=HYPERLINK("https://example.com","x")', value: '-12.50' },
+      { id: '2', name: '@SUM(A1)', value: '+1+1' },
+      { id: '3', name: 'Acme', value: '-' },
+    ];
+    const rows = parseCSV(generateCSV({ data: records, columns: testColumns }), testColumns);
+    expect(rows[0].name).toBe(`'=HYPERLINK("https://example.com","x")`);
+    expect(rows[0].value).toBe('-12.50');
+    expect(rows[1].name).toBe("'@SUM(A1)");
+    expect(rows[1].value).toBe("'+1+1");
+    expect(rows[2].name).toBe('Acme');
+    expect(rows[2].value).toBe("'-");
   });
 });

@@ -1,56 +1,37 @@
-"use client";
-
 import Link from "next/link";
-import { OverdueInvoice } from "@/lib/analytics";
-import { Badge } from "@/components/ui/badge";
-import { AlertTriangle } from "lucide-react";
+import type { OverdueInvoice } from "@/lib/analytics";
+import { formatMoney } from "@/lib/money";
 
 interface OverdueInvoicesProps {
   invoices: OverdueInvoice[];
-  currency?: string;
 }
 
-export function OverdueInvoices({ invoices, currency = "USD" }: OverdueInvoicesProps) {
-  const formatCurrency = (value: number | { toNumber(): number }) => {
-    const numValue = typeof value === "number" ? value : Number(value);
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-    }).format(numValue);
-  };
-
+export function OverdueInvoices({ invoices }: OverdueInvoicesProps) {
   if (invoices.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-        <AlertTriangle className="h-8 w-8 mb-2 opacity-50" />
-        <p className="text-sm">No overdue invoices</p>
-      </div>
-    );
+    return <p className="py-4 text-center text-sm text-muted-foreground">No overdue invoices</p>;
   }
 
   return (
-    <div className="space-y-4">
+    <ul className="-mx-2 flex flex-col">
       {invoices.map(({ invoice, daysOverdue }) => (
-        <Link
-          key={invoice.id}
-          href={`/invoices`}
-          className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors"
-        >
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium">{invoice.invoiceNumber}</span>
-            <span className="text-xs text-muted-foreground">{invoice.client.name}</span>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            <span className="text-sm font-bold">
-              {formatCurrency(invoice.totalAmount)}
-            </span>
-            <Badge variant="destructive" className="text-xs">
-              {daysOverdue} {daysOverdue === 1 ? "day" : "days"} overdue
-            </Badge>
-          </div>
-        </Link>
+        <li key={invoice.id} className="border-b last:border-0">
+          <Link
+            href={`/invoices/${invoice.id}`}
+            className="flex items-center justify-between gap-4 rounded-[var(--radius-input)] px-2 py-3 transition-colors duration-[var(--dur-micro)] hover:bg-muted"
+          >
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-sm font-medium">{invoice.invoiceNumber}</span>
+              <span className="truncate text-xs text-muted-foreground">{invoice.clientName}</span>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-0.5">
+              <span className="fig text-sm">{formatMoney(invoice.totalAmount, invoice.currency)}</span>
+              <span className="text-xs font-medium text-destructive">
+                {daysOverdue} {daysOverdue === 1 ? "day" : "days"} overdue
+              </span>
+            </div>
+          </Link>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
