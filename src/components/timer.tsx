@@ -122,7 +122,7 @@ export function Timer({ projects, running, serverNow }: TimerProps) {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle>Time Tracker</CardTitle>
+        <CardTitle className="text-[length:var(--text-md)]">Time Tracker</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col md:flex-row gap-4 items-center">
@@ -161,7 +161,7 @@ export function Timer({ projects, running, serverNow }: TimerProps) {
               </SelectContent>
             </Select>
           </div>
-          <div className="text-2xl font-mono font-bold min-w-[110px] text-center" aria-live="off">
+          <div className="fig min-w-[110px] text-center text-2xl" aria-live="off">
             {formatDuration(elapsed)}
           </div>
           <div className="flex gap-2">
@@ -172,7 +172,7 @@ export function Timer({ projects, running, serverNow }: TimerProps) {
               disabled={pending}
               aria-label={timer ? "Stop and save" : "Start timer"}
             >
-              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : timer ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              {pending ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : timer ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </Button>
             {timer && (
               <Button size="icon" variant="ghost" onClick={() => finish(discardTimer)} disabled={pending} aria-label="Discard without saving">

@@ -68,17 +68,17 @@ export function ExpenseDialog() {
           <div className="grid gap-2">
             <Label htmlFor="description">Description</Label>
             <Input id="description" {...register("description")} placeholder="Office supplies" />
-            {errors.description && <span className="text-red-500 text-sm">{errors.description.message}</span>}
+            {errors.description && <span role="alert" className="text-sm text-destructive">{errors.description.message}</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="amount">Amount</Label>
             <Input id="amount" type="number" step="0.01" {...register("amount")} placeholder="0.00" />
-            {errors.amount && <span className="text-red-500 text-sm">{errors.amount.message}</span>}
+            {errors.amount && <span role="alert" className="text-sm text-destructive">{errors.amount.message}</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="date">Date</Label>
             <Input id="date" type="date" {...register("date")} />
-            {errors.date && <span className="text-red-500 text-sm">{errors.date.message}</span>}
+            {errors.date && <span role="alert" className="text-sm text-destructive">{errors.date.message}</span>}
           </div>
           <DialogFooter>
             <Button type="submit">Save</Button>

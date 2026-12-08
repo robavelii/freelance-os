@@ -115,13 +115,13 @@ export function InvoiceDialog({ clients, paymentTermsDays, currency, invoice }: 
                 ))}
               </SelectContent>
             </Select>
-            {errors.clientId && <span className="text-red-500 text-sm">{errors.clientId.message}</span>}
+            {errors.clientId && <span role="alert" className="text-sm text-destructive">{errors.clientId.message}</span>}
           </div>
 
           <div className="grid gap-2">
             <Label htmlFor="dueDate">Due Date</Label>
             <Input id="dueDate" type="date" {...register("dueDate")} />
-            {errors.dueDate && <span className="text-red-500 text-sm">{errors.dueDate.message}</span>}
+            {errors.dueDate && <span role="alert" className="text-sm text-destructive">{errors.dueDate.message}</span>}
             {!editing && <p className="text-xs text-muted-foreground">The invoice number is assigned when you create it.</p>}
           </div>
 
@@ -150,7 +150,7 @@ export function InvoiceDialog({ clients, paymentTermsDays, currency, invoice }: 
                       aria-label={`Remove item ${index + 1}`}
                       onClick={() => remove(index)}
                     >
-                      <Trash className="h-4 w-4 text-red-500" />
+                      <Trash className="h-4 w-4 text-destructive" />
                     </Button>
                   )}
                 </div>
@@ -179,12 +179,12 @@ export function InvoiceDialog({ clients, paymentTermsDays, currency, invoice }: 
                 </div>
               </div>
             ))}
-            {errors.items?.message && <span className="text-red-500 text-sm">{errors.items.message}</span>}
+            {errors.items?.message && <span role="alert" className="text-sm text-destructive">{errors.items.message}</span>}
           </div>
 
           <div className="flex justify-between items-center pt-4 border-t">
             <span className="font-semibold">Total:</span>
-            <span className="text-2xl font-bold">{formatMoney(total, currency)}</span>
+            <span className="fig text-2xl">{formatMoney(total, currency)}</span>
           </div>
 
           <DialogFooter>

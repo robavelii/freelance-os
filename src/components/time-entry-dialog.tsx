@@ -131,7 +131,7 @@ export function TimeEntryDialog({ projects }: TimeEntryDialogProps) {
                 ))}
               </SelectContent>
             </Select>
-            {errors.projectId && <span className="text-red-500 text-sm">{errors.projectId.message}</span>}
+            {errors.projectId && <span role="alert" className="text-sm text-destructive">{errors.projectId.message}</span>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="description">Description</Label>
@@ -148,7 +148,7 @@ export function TimeEntryDialog({ projects }: TimeEntryDialogProps) {
                 handleTimeChange()
               }}
             />
-            {errors.date && <span className="text-red-500 text-sm">{errors.date.message}</span>}
+            {errors.date && <span role="alert" className="text-sm text-destructive">{errors.date.message}</span>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
@@ -162,7 +162,7 @@ export function TimeEntryDialog({ projects }: TimeEntryDialogProps) {
                   handleTimeChange()
                 }}
               />
-              {errors.startTime && <span className="text-red-500 text-sm">{errors.startTime.message}</span>}
+              {errors.startTime && <span role="alert" className="text-sm text-destructive">{errors.startTime.message}</span>}
             </div>
             <div className="grid gap-2">
               <Label htmlFor="endTime">End Time</Label>
@@ -175,7 +175,7 @@ export function TimeEntryDialog({ projects }: TimeEntryDialogProps) {
                   handleTimeChange()
                 }}
               />
-              {errors.endTime && <span className="text-red-500 text-sm">{errors.endTime.message}</span>}
+              {errors.endTime && <span role="alert" className="text-sm text-destructive">{errors.endTime.message}</span>}
             </div>
           </div>
           {calculatedDuration && (

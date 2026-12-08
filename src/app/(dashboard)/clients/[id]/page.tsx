@@ -6,9 +6,10 @@ import { Trash2 } from "lucide-react";
 import { deleteClient, getClientById } from "@/actions/clients";
 import { ClientDialog } from "@/components/client-dialog";
 import { ConfirmAction } from "@/components/confirm-action";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Figures } from "@/components/figures";
+import { InvoiceStatusBadge } from "@/components/invoice-status-badge";
+import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { sumByCurrency } from "@/lib/analytics";
 import { AWAITING_PAYMENT, effectiveStatus, formatDueDate, startOfUtcDay } from "@/lib/invoice-status";
@@ -37,10 +38,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">{client.name}</h1>
+          <h1 className="text-2xl">{client.name}</h1>
           <div className="text-muted-foreground">
             {client.company && <span>{client.company}</span>}
-            {client.company && client.email && <span> • </span>}
+            {client.company && client.email && <span> · </span>}
             {client.email && <span>{client.email}</span>}
           </div>
           {client.address && <p className="text-sm text-muted-foreground whitespace-pre-line">{client.address}</p>}
@@ -52,7 +53,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <ConfirmAction
             trigger={
               <Button variant="outline">
-                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" /> Delete
               </Button>
             }
             title={`Delete ${client.name}?`}
@@ -77,85 +78,66 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Paid</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatTotals(paid, settings.currency)}</div>
-            <p className="text-xs text-muted-foreground">All invoices paid by this client</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Outstanding</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatTotals(outstanding, settings.currency)}</div>
-            <p className="text-xs text-muted-foreground">Sent and not yet paid</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Projects</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{client.projects.length}</div>
-            <p className="text-xs text-muted-foreground">{invoiceCount} invoice{invoiceCount === 1 ? "" : "s"}</p>
-          </CardContent>
-        </Card>
-      </div>
+      <Figures
+        items={[
+          { label: "Paid", value: formatTotals(paid, settings.currency), note: "All invoices paid by this client" },
+          { label: "Outstanding", value: formatTotals(outstanding, settings.currency), note: "Sent and not yet paid" },
+          {
+            label: "Projects",
+            value: client.projects.length,
+            note: `${invoiceCount} invoice${invoiceCount === 1 ? "" : "s"}`,
+          },
+        ]}
+      />
 
       <Tabs defaultValue="projects" className="w-full">
         <TabsList>
           <TabsTrigger value="projects">Projects</TabsTrigger>
           <TabsTrigger value="invoices">Invoices</TabsTrigger>
         </TabsList>
-        <TabsContent value="projects" className="space-y-4">
-          {client.projects.length === 0 ? (
-            <div className="text-center py-10 text-muted-foreground">No projects yet.</div>
-          ) : (
-            <div className="grid gap-4">
+        <TabsContent value="projects">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Project</TableHead>
+                <TableHead>Updated</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {client.projects.map((project) => (
-                <Card key={project.id}>
-                  <CardHeader>
-                    <CardTitle>{project.name}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">Updated {formatDistanceToNow(project.updatedAt)} ago</p>
-                  </CardContent>
-                </Card>
+                <TableRow key={project.id}>
+                  <TableCell className="font-medium">{project.name}</TableCell>
+                  <TableCell className="text-muted-foreground">Updated {formatDistanceToNow(project.updatedAt)} ago</TableCell>
+                </TableRow>
               ))}
-            </div>
-          )}
+              {client.projects.length === 0 && <TableEmpty colSpan={2}>No projects yet.</TableEmpty>}
+            </TableBody>
+          </Table>
         </TabsContent>
-        <TabsContent value="invoices" className="space-y-4">
-          {invoiceCount === 0 ? (
-            <div className="text-center py-10 text-muted-foreground">No invoices yet.</div>
-          ) : (
-            <div className="grid gap-4">
-              {client.invoices.map((invoice) => {
-                const status = effectiveStatus(invoice.status, invoice.dueDate, today);
-                return (
-                  <Link key={invoice.id} href={`/invoices/${invoice.id}`}>
-                    <Card className="hover:border-primary transition-colors">
-                      <CardContent className="flex items-center justify-between p-4">
-                        <div>
-                          <p className="font-medium">{invoice.invoiceNumber}</p>
-                          <p className="text-sm text-muted-foreground">Due {formatDueDate(invoice.dueDate)}</p>
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                          <span className="font-bold">{formatMoney(invoice.totalAmount, invoice.currency)}</span>
-                          <Badge variant={status === "OVERDUE" ? "destructive" : "secondary"}>{status}</Badge>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
+        <TabsContent value="invoices">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Invoice</TableHead>
+                <TableHead>Due Date</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {client.invoices.map((invoice) => (
+                <TableRow key={invoice.id}>
+                  <TableCell className="whitespace-nowrap font-medium">
+                    <Link href={`/invoices/${invoice.id}`} className="underline-offset-4 hover:underline">{invoice.invoiceNumber}</Link>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">Due {formatDueDate(invoice.dueDate)}</TableCell>
+                  <TableCell className="fig whitespace-nowrap text-right">{formatMoney(invoice.totalAmount, invoice.currency)}</TableCell>
+                  <TableCell><InvoiceStatusBadge status={effectiveStatus(invoice.status, invoice.dueDate, today)} /></TableCell>
+                </TableRow>
+              ))}
+              {invoiceCount === 0 && <TableEmpty colSpan={4}>No invoices yet.</TableEmpty>}
+            </TableBody>
+          </Table>
         </TabsContent>
       </Tabs>
     </div>

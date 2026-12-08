@@ -164,7 +164,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-muted-foreground" />
       </div>
     );
   }
@@ -220,13 +220,14 @@ export default function SettingsPage() {
                       size="icon"
                       className="absolute -top-2 -right-2 h-6 w-6"
                       onClick={removeLogo}
+                      aria-label="Remove logo"
                     >
-                      <X className="h-4 w-4" />
+                      <X aria-hidden="true" className="h-4 w-4" />
                     </Button>
                   </div>
                 ) : (
                   <div className="h-20 w-20 border-2 border-dashed rounded flex items-center justify-center text-muted-foreground">
-                    <Upload className="h-8 w-8" />
+                    <Upload aria-hidden="true" className="h-8 w-8" />
                   </div>
                 )}
                 <div>
@@ -264,7 +265,7 @@ export default function SettingsPage() {
                 maxLength={10}
               />
               {errors.invoicePrefix && (
-                <span className="text-red-500 text-sm">
+                <span role="alert" className="text-sm text-destructive">
                   {errors.invoicePrefix.message}
                 </span>
               )}
@@ -290,7 +291,7 @@ export default function SettingsPage() {
                 </SelectContent>
               </Select>
               {errors.currency && (
-                <span className="text-red-500 text-sm">
+                <span role="alert" className="text-sm text-destructive">
                   {errors.currency.message}
                 </span>
               )}
@@ -306,7 +307,7 @@ export default function SettingsPage() {
                 placeholder="30"
               />
               {errors.paymentTermsDays && (
-                <span className="text-red-500 text-sm">
+                <span role="alert" className="text-sm text-destructive">
                   {errors.paymentTermsDays.message}
                 </span>
               )}
@@ -345,7 +346,7 @@ export default function SettingsPage() {
 
         <div className="flex justify-end">
           <Button type="submit" disabled={saving}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />}
             Save Settings
           </Button>
         </div>

@@ -68,7 +68,7 @@ export function ConfirmAction({ trigger, title, description, confirmLabel, destr
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           {/* A plain button, not AlertDialogAction: that one closes the dialog before the result is known. */}
           <Button variant={destructive ? "destructive" : "default"} onClick={run} disabled={pending}>
-            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />}
             {confirmLabel}
           </Button>
         </AlertDialogFooter>
