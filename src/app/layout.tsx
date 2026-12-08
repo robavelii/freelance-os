@@ -10,7 +10,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "FreelanceOS | The All-in-One Dashboard for Freelancers",
-  description: "Manage clients, invoices, time tracking, and projects with FreelanceOS. The premium tool for independent professionals.",
+  description: "Manage clients, invoices, time tracking, and projects with FreelanceOS.",
 };
 
 import { ClerkProvider } from "@clerk/nextjs";

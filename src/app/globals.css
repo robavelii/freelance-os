@@ -124,17 +124,3 @@
   background-image: radial-gradient(90% 120% at 0% 30%, var(--color-cotton), transparent 62%);
 }
 
-/* Kept until the dashboard and landing redesigns replace the screens that still use them. */
-@layer utilities {
-  .glass {
-    @apply bg-card border border-border;
-  }
-
-  .glass-card {
-    @apply bg-card border border-border shadow-[var(--shadow-card)];
-  }
-
-  .text-gradient {
-    @apply text-foreground;
-  }
-}
