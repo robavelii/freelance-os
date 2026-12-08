@@ -12,7 +12,8 @@
     "test": "vitest --run",
     "test:watch": "vitest",
     "db:migrate": "prisma migrate deploy",
-    "db:push": "prisma db push"
+    "db:push": "prisma db push",
+    "build:vercel": "node scripts/migrate-on-deploy.mjs && npm run build"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.39.11",

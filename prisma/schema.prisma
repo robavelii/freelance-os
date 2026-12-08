@@ -8,8 +8,11 @@ datasource db {
 }
 
 model User {
+  /// The Clerk user id.
   id               String   @id @default(cuid())
-  email            String   @unique
+  /// The primary address in Clerk, if the account has one (phone-only sign-ins don't).
+  /// Not unique: Clerk owns identity, and an address can move between accounts.
+  email            String?
   name             String?
   currency         String   @default("USD")
   hourlyRate       Decimal? @map("hourly_rate")

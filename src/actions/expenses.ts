@@ -2,6 +2,7 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { ensureUser } from "@/lib/users";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dateInput, httpsUrl, id as idSchema, money, requiredText } from "@/lib/validation";
@@ -35,6 +36,7 @@ export async function createExpense(prevState: any, formData: FormData) {
   }
 
   try {
+    await ensureUser(userId);
     await prisma.expense.create({
       data: {
         userId,

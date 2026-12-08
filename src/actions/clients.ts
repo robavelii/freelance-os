@@ -2,6 +2,7 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { ensureUser } from "@/lib/users";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { id as idSchema, requiredText, text } from "@/lib/validation";
@@ -16,23 +17,6 @@ const clientSchema = z.object({
 export async function getClients() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
-
-  // Ensure user exists in DB (sync with Clerk)
-  let user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) {
-      // This might happen if webhook hasn't fired yet or first login
-      // For now, lazily create user
-      const clerkUser = await (await import("@clerk/nextjs/server")).currentUser();
-      if (clerkUser) {
-          user = await prisma.user.create({
-              data: {
-                  id: userId,
-                  email: clerkUser.emailAddresses[0].emailAddress,
-                  name: `${clerkUser.firstName} ${clerkUser.lastName}`,
-              }
-          })
-      }
-  }
 
   return await prisma.client.findMany({
     where: { userId },
@@ -57,6 +41,7 @@ export async function createClient(prevState: any, formData: FormData) {
   }
 
   try {
+    await ensureUser(userId);
     await prisma.client.create({
       data: {
         ...parsed.data,
