@@ -36,38 +36,44 @@ export function IncomeChart({ data, currency = "USD" }: IncomeChartProps) {
     }).format(value);
   };
 
+  // Axis ticks stay short ($4.5K) so the bars keep the width on a phone.
+  const formatTick = (value: number) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value);
+
   return (
     <ResponsiveContainer width="100%" height={300}>
-      <BarChart data={formattedData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+      <BarChart data={formattedData} margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke="var(--border)" />
         <XAxis
           dataKey="label"
-          tick={{ fontSize: 12 }}
+          tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
           tickLine={false}
           axisLine={false}
-          className="fill-muted-foreground"
         />
         <YAxis
-          tickFormatter={formatCurrency}
-          tick={{ fontSize: 12 }}
+          tickFormatter={formatTick}
+          tick={{ fontSize: 12, fill: "var(--muted-foreground)", fontFamily: "var(--font-outlier)" }}
           tickLine={false}
           axisLine={false}
-          className="fill-muted-foreground"
-          width={80}
+          width={56}
         />
         <Tooltip
           formatter={(value: number) => [formatCurrency(value), "Income"]}
+          cursor={{ fill: "var(--muted)" }}
           contentStyle={{
-            backgroundColor: "hsl(var(--card))",
-            border: "1px solid hsl(var(--border))",
-            borderRadius: "var(--radius)",
+            backgroundColor: "var(--popover)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-input)",
+            color: "var(--popover-foreground)",
+            fontFamily: "var(--font-outlier)",
           }}
-          labelStyle={{ color: "hsl(var(--foreground))" }}
+          labelStyle={{ color: "var(--foreground)", fontFamily: "var(--font-body)" }}
         />
         <Bar
           dataKey="amount"
-          fill="hsl(var(--primary))"
-          radius={[4, 4, 0, 0]}
+          fill="var(--chart-1)"
+          radius={[3, 3, 0, 0]}
+          maxBarSize={40}
         />
       </BarChart>
     </ResponsiveContainer>

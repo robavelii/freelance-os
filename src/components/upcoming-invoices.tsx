@@ -1,53 +1,43 @@
-"use client";
-
 import Link from "next/link";
 import type { UpcomingInvoice } from "@/lib/analytics";
 import { formatMoney } from "@/lib/money";
-import { Badge } from "@/components/ui/badge";
-import { Calendar } from "lucide-react";
 
 interface UpcomingInvoicesProps {
   invoices: UpcomingInvoice[];
 }
 
+function dueLabel(days: number) {
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  return `Due in ${days} days`;
+}
+
 export function UpcomingInvoices({ invoices }: UpcomingInvoicesProps) {
   if (invoices.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-        <Calendar className="h-8 w-8 mb-2 opacity-50" />
-        <p className="text-sm">No upcoming invoices</p>
-      </div>
-    );
+    return <p className="py-4 text-center text-sm text-muted-foreground">No upcoming invoices</p>;
   }
 
   return (
-    <div className="space-y-4">
-      {invoices.map(({ invoice, daysUntilDue }) => {
-        return (
+    <ul className="-mx-2 flex flex-col">
+      {invoices.map(({ invoice, daysUntilDue }) => (
+        <li key={invoice.id} className="border-b last:border-0">
           <Link
-            key={invoice.id}
             href={`/invoices/${invoice.id}`}
-            className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors"
+            className="flex items-center justify-between gap-4 rounded-[var(--radius-input)] px-2 py-3 transition-colors duration-[var(--dur-micro)] hover:bg-muted"
           >
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm font-medium">{invoice.invoiceNumber}</span>
-              <span className="text-xs text-muted-foreground">{invoice.clientName}</span>
+              <span className="truncate text-xs text-muted-foreground">{invoice.clientName}</span>
             </div>
-            <div className="flex flex-col items-end gap-1">
-              <span className="text-sm font-bold">
-                {formatMoney(invoice.totalAmount, invoice.currency)}
+            <div className="flex shrink-0 flex-col items-end gap-0.5">
+              <span className="fig text-sm">{formatMoney(invoice.totalAmount, invoice.currency)}</span>
+              <span className={`text-xs ${daysUntilDue <= 2 ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+                {dueLabel(daysUntilDue)}
               </span>
-              <Badge variant={daysUntilDue <= 2 ? "secondary" : "outline"} className="text-xs">
-                {daysUntilDue === 0
-                  ? "Due today"
-                  : daysUntilDue === 1
-                  ? "Due tomorrow"
-                  : `Due in ${daysUntilDue} days`}
-              </Badge>
             </div>
           </Link>
-        );
-      })}
-    </div>
+        </li>
+      ))}
+    </ul>
   );
 }
