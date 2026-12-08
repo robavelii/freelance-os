@@ -29,7 +29,7 @@ export async function getInvoiceByToken(token: string) {
           businessName: true,
           businessAddress: true,
           logoUrl: true,
-          email: true,
+          // Not email: that's the owner's sign-in address, not a contact they chose to publish.
           name: true,
         },
       },

@@ -103,9 +103,6 @@ export default async function PublicInvoicePage({ params }: PublicInvoicePagePro
                       {invoice.user.businessAddress}
                     </p>
                   )}
-                  {invoice.user.email && (
-                    <p className="text-sm text-muted-foreground">{invoice.user.email}</p>
-                  )}
                 </div>
               </div>
 
