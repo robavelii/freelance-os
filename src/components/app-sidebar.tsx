@@ -18,7 +18,6 @@ import {
   FileText,
   LayoutDashboard,
   CreditCard,
-  Sparkles,
 } from "lucide-react"
 
 import {
@@ -82,19 +81,9 @@ const data = {
       icon: CreditCard,
     },
     {
-      title: "AI Insights",
-      url: "/insights",
-      icon: Bot,
-    },
-    {
       title: "Settings",
       url: "/settings",
       icon: Settings2,
-    },
-    {
-      title: "Upgrade",
-      url: "/pricing",
-      icon: Sparkles,
     },
   ],
 }
@@ -108,13 +97,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/pricing">
+              <Link href="/dashboard">
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <Command className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">FreelanceOS</span>
-                  <span className="truncate text-xs">Enterprise</span>
                 </div>
               </Link>
             </SidebarMenuButton>
